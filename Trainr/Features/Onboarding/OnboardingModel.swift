@@ -250,5 +250,27 @@ final class OnboardingModel {
         }
     }
 
+    // The profile, and a first week with nothing in it for the client to fill.
+    // No week is written for them, so the one the app owes them is not
+    // charged: it is still there the day they ask for it.
+    func startWithOwnWeek(onSuccess: @escaping () -> Void) {
+        guard !isWorking else { return }
+        isWorking = true
+        defer { isWorking = false }
+
+        let existing = dependencies.attempt("currentUser", { try store.currentUser() })
+        var toSave = profile
+        if let existing { toSave.id = existing.id }
+        let week = WeeklyPlan.own(
+            userID: toSave.id, weekNumber: Self.firstWeek,
+            startingOn: WorkoutWeek.startOfDay(), title: WeeklyPlan.ownWeekTitle
+        )
+        guard dependencies.attempt("saveUserWithOwnWeek", {
+            try store.saveUser(toSave, startingWith: week)
+            return true
+        }) == true else { return }
+        onSuccess()
+    }
+
     private static let firstWeek = 1
 }

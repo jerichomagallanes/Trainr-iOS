@@ -100,7 +100,7 @@ struct RoutineDetailView: View {
         // the confirmation is part of a day that can outlive its own week while
         // it is up.
         .onDayChange { model.load() }
-        .onAppear { model.screenCameBack(announcing: TimerAlert.fire) }
+        .onAppear { model.screenCameBack(announcing: TimerAlert.fire, restOver: TimerAlert.restOver) }
         .onDisappear { model.screenWentAway() }
     }
 
@@ -193,6 +193,11 @@ struct RoutineDetailView: View {
                 .dismissesKeyboardOnTap()
             }
             .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let rest = state.rest {
+                    RestBar(rest: rest, onAddTime: model.extendRest, onSkip: model.skipRest)
+                }
+            }
             .onChange(of: state.scrollToPosition) { _, position in
                 guard let position else { return }
                 withAnimation { scroll.scrollTo(position, anchor: .top) }

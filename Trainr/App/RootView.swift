@@ -142,6 +142,8 @@ struct RootView: View {
                 onOpenPro: { path.append(.pro) },
                 onStartNextWeek: { ask(.nextWeek) { path.append(.generatingNextWeek) } },
                 onRepeatWeek: { nextWeek?.repeatWeek() },
+                // No gate: an empty week is not one the app wrote.
+                onStartOwnWeek: { nextWeek?.startOwnWeek() },
                 onRegenerateWeek: { path.append(.regeneratingWeek) },
                 onCreatePlan: {
                     path.append(.review(fromPlan: true, profileOnly: false))
@@ -263,6 +265,9 @@ struct RootView: View {
                         }
                     },
                     onGenerated: restartOnHome,
+                    // No gate: nothing is written for them, so there is
+                    // nothing here that Pro sells.
+                    onBuildOwn: { onboarding.startWithOwnWeek(onSuccess: restartOnHome) },
                     onBack: pop
                 )
             } else {

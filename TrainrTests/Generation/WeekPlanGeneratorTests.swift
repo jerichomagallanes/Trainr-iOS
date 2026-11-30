@@ -283,4 +283,19 @@ struct WeekPlanGeneratorTests {
 
         #expect(weeks.count == 40)
     }
+
+    // An own week with nothing in it has no shape to keep. Asked for the week
+    // after it, the app writes one, as it would a first.
+    @Test("The week after an empty own week is written by the app")
+    func afterAnEmptyOwnWeekTheAppWrites() async throws {
+        let lifter = user()
+        let empty = WeeklyPlan.own(
+            userID: lifter.id, weekNumber: 1, startingOn: Date(timeIntervalSince1970: 0), title: "My week"
+        )
+
+        let next = try #require(await plan(lifter, history: [empty]))
+
+        #expect(!next.workoutDays.isEmpty)
+        #expect(next.origin == .generated)
+    }
 }

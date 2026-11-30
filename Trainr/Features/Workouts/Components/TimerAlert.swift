@@ -15,4 +15,12 @@ enum TimerAlert {
         // than left to find it.
         UIAccessibility.post(notification: .announcement, argument: L10n.timerFinished)
     }
+
+    // The same tone and tap for the end of a rest, said in its own words: a
+    // bar that has gone from the bottom of the screen says nothing by itself.
+    static func restOver() {
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        AudioServicesPlaySystemSound(alarm)
+        UIAccessibility.post(notification: .announcement, argument: L10n.restOver)
+    }
 }

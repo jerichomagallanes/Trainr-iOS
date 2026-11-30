@@ -8,6 +8,9 @@ final class AppDependencies {
     let planGenerator: any PlanGenerator
     let breadcrumbs: any Breadcrumbs
     let catalog: any ExerciseCatalog
+    // The movements the client made themselves: written here, read through
+    // the catalog like any other.
+    let ownExercises: OwnExerciseRepository
     let interpreter: any IntentInterpreter
     let modelInstaller: any LocalModelInstaller
     // The only path allowed to change today's plan, and it shares the store's
@@ -25,10 +28,15 @@ final class AppDependencies {
         self.store = store
         self.planGenerator = planGenerator
         self.breadcrumbs = breadcrumbs
-        self.catalog = catalog
+        // Whatever catalog is handed in, the client's own movements sit beside
+        // it, so every screen that asks what a movement is gets an answer.
+        let shelf = (catalog as? OwnExerciseShelf)
+            ?? OwnExerciseShelf(shipped: catalog, rows: (try? store.ownExercises()) ?? [])
+        self.catalog = shelf
+        self.ownExercises = OwnExerciseRepository(store: store, shelf: shelf)
         self.interpreter = interpreter
         self.modelInstaller = modelInstaller
-        self.adjustments = AdjustmentStore(container: store.container, catalog: catalog)
+        self.adjustments = AdjustmentStore(container: store.container, catalog: shelf)
     }
 
     // Reported with the action's name and never its subject.
@@ -76,10 +84,17 @@ final class AppDependencies {
         #endif
         let installer = makeModelInstaller()
         let engine = LlamaEngine(modelFile: { installer.readyFile })
+        // One shelf for the app and the generator: next week's numbers for a
+        // movement of the client's own are worked out from the same entry the
+        // editor shows.
+        let shelf = OwnExerciseShelf(
+            shipped: BundleExerciseCatalog(), rows: (try? store.ownExercises()) ?? []
+        )
         return AppDependencies(
             store: store,
-            planGenerator: makePlanGenerator(),
+            planGenerator: makePlanGenerator(catalog: shelf),
             breadcrumbs: breadcrumbs,
+            catalog: shelf,
             interpreter: LlamaIntentInterpreter(installer: installer, eligibility: .current, model: engine),
             modelInstaller: installer
         )
@@ -103,12 +118,12 @@ final class AppDependencies {
 
     // Last week's movements carried forward wherever nothing forces a change,
     // and a week built from the catalog otherwise.
-    private static func makePlanGenerator() -> any PlanGenerator {
+    private static func makePlanGenerator(catalog: any ExerciseCatalog) -> any PlanGenerator {
         #if DEBUG
         if let failing = UITestFixtures.failingGeneratorIfRequested() { return failing }
         if let slow = UITestFixtures.slowGeneratorIfRequested() { return slow }
         #endif
-        return WeekPlanGenerator()
+        return WeekPlanGenerator(catalog: catalog)
     }
 
     private static func makeModelInstaller() -> any LocalModelInstaller {

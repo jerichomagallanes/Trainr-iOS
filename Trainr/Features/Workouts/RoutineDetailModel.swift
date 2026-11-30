@@ -1,6 +1,11 @@
 import Foundation
 import Observation
 
+// One session is one model: what a set can do, the two countdowns and what is
+// written when. Split across files it would have to open its state to all of
+// them, which is worse than a long file.
+// swiftlint:disable file_length
+
 @Observable
 final class RoutineDetailModel {
 
@@ -20,8 +25,10 @@ final class RoutineDetailModel {
     // screen that was away for it has nothing to catch up on, so it is dropped
     // rather than kept until somebody asks.
     @ObservationIgnored var onTimerFinished: (() -> Void)?
+    @ObservationIgnored var onRestFinished: (() -> Void)?
 
     private var ticker: Task<Void, Never>?
+    private let restClock = RestClock()
     // Nil when the routine came from no stored day, so nothing persists rows
     // that do not exist.
     private var storedDay: WorkoutDay?
@@ -35,6 +42,8 @@ final class RoutineDetailModel {
         self.requestedWeekNumber = weekNumber.flatMap { $0 > 0 ? $0 : nil }
         self.wallClock = wallClock
         state.dayNumber = dayNumber
+        restClock.onChange = { [weak self] in self?.state.rest = $0 }
+        restClock.onFinished = { [weak self] in self?.onRestFinished?() }
     }
 
     // Re-reads the stored day without losing what the screen is doing: the
@@ -95,6 +104,11 @@ final class RoutineDetailModel {
         // The note belongs to one undo, not to whatever the day shows next.
         state.undoKeptSets = nil
         dropTimerIfReplaced()
+        // A rest outlives a reload, but not the movement it followed.
+        if let rest = state.rest,
+           !state.routine.exercises.contains(where: { $0.exerciseID == rest.exerciseID }) {
+            restClock.cancel()
+        }
         dropTutorialsIfReplaced()
         state.isLoaded = true
     }
@@ -175,9 +189,18 @@ final class RoutineDetailModel {
     func update(_ set: ExerciseSet, at position: Int) {
         guard !state.isReadOnly else { return }
         let was = completion(at: position)
-        if set.isCompleted != isTicked(setNumber: set.setNumber, at: position) { reopen() }
+        let wasTicked = isTicked(setNumber: set.setNumber, at: position)
+        if set.isCompleted != wasTicked { reopen() }
         state.routine = state.routine.updating(set, at: position)
         reconcileCompletion(at: position, was: was)
+        if set.isCompleted, wasTicked == false {
+            follow(
+                state.routine.afterTicking(set.setNumber, at: position),
+                setNumber: set.setNumber, at: position
+            )
+        } else if !set.isCompleted, wasTicked == true {
+            restClock.takeBack(exerciseID: exerciseID(at: position), setNumber: set.setNumber)
+        }
 
         // The state holds the origin-stamped copy; the row handed in knows only
         // the numbers.
@@ -223,6 +246,7 @@ final class RoutineDetailModel {
     func completeRoutine() {
         guard !state.isReadOnly else { return }
         cancelTick()
+        restClock.cancel()
         state.routine = state.routine.completingAll()
         state.timer = nil
         persistEveryExercise(completed: true)
@@ -260,6 +284,7 @@ final class RoutineDetailModel {
         // A burst of taps saves once: the event stands until the view has left.
         guard !state.isReadOnly, pendingSavedEvent == nil else { return }
         cancelTick()
+        restClock.cancel()
         state.timer = nil
         guard let day = storedDay else { return }
 
@@ -318,6 +343,7 @@ final class RoutineDetailModel {
         guard !state.isReadOnly else { return }
         reopen(anyOutcome: true)
         cancelTick()
+        restClock.cancel()
         state.routine = state.routine.clearingProgress()
         state.timer = nil
         persistEveryExercise(completed: false)
@@ -337,11 +363,39 @@ final class RoutineDetailModel {
         state.expandedHowTo = .toggling(state.expandedHowTo, at: position, among: state.routine.exercises)
     }
 
+    // MARK: - Rest
+
+    private func follow(_ next: RoutineUi.AfterSet, setNumber: Int, at position: Int) {
+        restClock.cancel()
+        switch next {
+        case .rest(let seconds):
+            restClock.start(.started(
+                exerciseID: exerciseID(at: position), setNumber: setNumber,
+                seconds: seconds, from: Date()
+            ))
+        case .movement(let position):
+            state.scrollToPosition = position
+        case .nothing:
+            break
+        }
+    }
+
+    func skipRest() { restClock.cancel() }
+
+    func extendRest() { restClock.extend(by: Self.restStepSeconds) }
+
+    func restTick(at now: Date) -> Bool { restClock.tick(at: now) }
+
+    static let restStepSeconds = 15
+
     // MARK: - Timer
 
     func startTimer(for exercise: ExerciseUi) {
         guard !state.isReadOnly else { return }
         cancelTick()
+        // Starting a movement's own countdown is starting the movement, and
+        // the rest before it is over.
+        restClock.cancel()
         // A held set is timed by its own span: the minutes on the card are the
         // whole block rounded up, and the countdown's length is what gets logged.
         let countdown = exercise.measuredSet?.targetSeconds
@@ -451,7 +505,9 @@ final class RoutineDetailModel {
     // screen nobody is looking at.
     func screenWentAway() {
         cancelTick()
+        restClock.pause()
         onTimerFinished = nil
+        onRestFinished = nil
     }
 
     // The countdown is held as an end time, so coming back reads the clock
@@ -459,8 +515,14 @@ final class RoutineDetailModel {
     // out while away is finished here, not frozen under a running label. The
     // handler is restored after that catch-up tick, so an end nobody could see
     // is shown rather than played back as an alarm.
-    func screenCameBack(announcing announce: @escaping () -> Void) {
-        defer { onTimerFinished = announce }
+    func screenCameBack(
+        announcing announce: @escaping () -> Void, restOver: @escaping () -> Void = {}
+    ) {
+        defer {
+            onTimerFinished = announce
+            onRestFinished = restOver
+        }
+        restClock.resume()
         guard state.timer?.isRunning == true else { return }
         cancelTick()
         guard tick() else { return }
@@ -478,6 +540,10 @@ final class RoutineDetailModel {
 // MARK: - Persistence
 
 private extension RoutineDetailModel {
+
+    func exerciseID(at position: Int) -> UUID? {
+        state.routine.exercises.first { $0.position == position }?.exerciseID
+    }
 
     func completion(at position: Int) -> Bool? {
         state.routine.exercises.first { $0.position == position }?.isCompleted

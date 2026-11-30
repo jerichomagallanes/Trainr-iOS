@@ -95,6 +95,9 @@ final class WeeklyPlanRecord {
     var startDate: Date?
     var createdAt: Date
     var updatedAt: Date
+    // Defaulted, so a week stored before the column existed reads as what
+    // every one of them was: written by the app.
+    var origin: String = PlanOrigin.generated.rawValue
     var user: UserRecord?
 
     @Relationship(deleteRule: .cascade, inverse: \WorkoutDayRecord.plan)
@@ -107,6 +110,7 @@ final class WeeklyPlanRecord {
         startDate = plan.startDate
         createdAt = plan.createdAt
         updatedAt = plan.updatedAt
+        origin = plan.origin.rawValue
     }
 
     // Days come back sorted because the relationship is a set: storage has no
@@ -120,7 +124,8 @@ final class WeeklyPlanRecord {
             startDate: startDate,
             workoutDays: days.sorted { $0.dayNumber < $1.dayNumber }.map(\.day),
             createdAt: createdAt,
-            updatedAt: updatedAt
+            updatedAt: updatedAt,
+            origin: PlanOrigin(rawValue: origin) ?? .generated
         )
     }
 
@@ -216,6 +221,8 @@ final class WorkoutExerciseRecord {
     var isCompleted: Bool
     var notes: String
     var addedBy: UUID?
+    var pinnedReps: Int?
+    var supersetGroup: Int?
     var day: WorkoutDayRecord?
 
     @Relationship(deleteRule: .cascade, inverse: \ExerciseSetRecord.exercise)
@@ -237,6 +244,23 @@ final class WorkoutExerciseRecord {
         isCompleted = exercise.isCompleted
         notes = exercise.notes
         addedBy = exercise.addedBy
+        pinnedReps = exercise.pinnedReps
+        supersetGroup = exercise.supersetGroup
+    }
+
+    // Everything the editor may have changed about a movement that is staying.
+    func apply(_ exercise: WorkoutExercise, position: Int) {
+        self.position = position
+        exerciseKey = exercise.exerciseKey
+        name = exercise.name
+        measure = exercise.measure.rawValue
+        setCount = exercise.setCount
+        durationMinutes = exercise.durationMinutes
+        restTime = exercise.restTime
+        isCompleted = exercise.isCompleted
+        notes = exercise.notes
+        pinnedReps = exercise.pinnedReps
+        supersetGroup = exercise.supersetGroup
     }
 
     var exercise: WorkoutExercise {
@@ -255,7 +279,9 @@ final class WorkoutExerciseRecord {
             videoTutorialURL: videoTutorialURL,
             isCompleted: isCompleted,
             notes: notes,
-            addedBy: addedBy
+            addedBy: addedBy,
+            pinnedReps: pinnedReps,
+            supersetGroup: supersetGroup
         )
     }
 }
@@ -324,5 +350,32 @@ final class ExerciseSetRecord {
         isCompleted = set.isCompleted
         actualOrigin = set.actualOrigin.rawValue
         omittedBy = set.omittedBy
+    }
+}
+
+// A movement the client described themselves. Not tied to a profile: starting
+// a plan over erases what was planned and logged, not what they taught the app.
+@Model
+final class CustomExerciseRecord {
+    @Attribute(.unique) var exerciseKey: String
+    var name: String
+    var equipment: String
+    var primaryMuscle: String
+    var measure: String
+    var createdAt: Date
+    // Taken off the list, not out of storage: a week that still holds the
+    // movement has to go on knowing what it is.
+    var retiredAt: Date?
+
+    init(
+        exerciseKey: String, name: String, equipment: String, primaryMuscle: String,
+        measure: String, createdAt: Date
+    ) {
+        self.exerciseKey = exerciseKey
+        self.name = name
+        self.equipment = equipment
+        self.primaryMuscle = primaryMuscle
+        self.measure = measure
+        self.createdAt = createdAt
     }
 }

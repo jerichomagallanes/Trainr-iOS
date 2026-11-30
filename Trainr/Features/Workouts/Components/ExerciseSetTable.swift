@@ -13,13 +13,29 @@ struct ExerciseSetTable: View {
     let onAddSet: () -> Void
     var onDeleteSet: (ExerciseSet) -> Void = { _ in }
     var isReadOnly = false
+    // The workout editor: the numbers in the cells are what a set asks for,
+    // not what was done, and nothing here can be ticked. A set already logged
+    // is shown as the record it is and takes no edits.
+    var isPlanning = false
+    var canAddSet = true
 
     // Point sizes that hold text: the tick and the set number are illegible,
     // and then clipped, once the type outgrows them.
     @ScaledMetric(relativeTo: .subheadline) private var checkSize: CGFloat = 24
     @ScaledMetric(relativeTo: .subheadline) private var setColumnWidth: CGFloat = 34
 
-    private var showsPrevious: Bool { !previousSets.isEmpty }
+    private var showsPrevious: Bool { !previousSets.isEmpty && !isPlanning }
+
+    // Planning has no tick to give, so the column exists only where a logged
+    // set needs somewhere to show that it is one.
+    private var showsTick: Bool { !isPlanning || sets.contains(where: \.isCompleted) }
+
+    // A logged set is a record, and a movement keeps at least one set: taking
+    // the last away is removing the movement, which the editor has its own
+    // control for.
+    private func canDelete(_ set: ExerciseSet) -> Bool {
+        !isReadOnly && (!isPlanning || (!set.isCompleted && sets.count > 1))
+    }
 
     var body: some View {
         VStack(spacing: Spacing.small) {
@@ -31,7 +47,7 @@ struct ExerciseSetTable: View {
             ForEach(sets) { set in
                 SwipeToDelete(
                     label: L10n.deleteSet,
-                    enabled: !isReadOnly,
+                    enabled: canDelete(set),
                     onDelete: { onDeleteSet(set) },
                     content: {
                         SetRow(
@@ -48,6 +64,8 @@ struct ExerciseSetTable: View {
                                 : nil,
                             units: units,
                             isReadOnly: isReadOnly,
+                            isPlanning: isPlanning,
+                            showsTick: showsTick,
                             onSetChanged: onSetChanged
                         )
                     }
@@ -56,7 +74,7 @@ struct ExerciseSetTable: View {
                 // dismissed row's state.
                 .id(set.id)
             }
-            if !isReadOnly {
+            if !isReadOnly && canAddSet {
                 addSetButton
             }
         }
@@ -74,7 +92,9 @@ struct ExerciseSetTable: View {
             }
             ColumnLabel(measure == .duration ? L10n.timeColumn : L10n.repsColumn)
                 .frame(maxWidth: .infinity)
-            Color.clear.frame(width: checkSize, height: 1)
+            if showsTick {
+                Color.clear.frame(width: checkSize, height: 1)
+            }
         }
     }
 
@@ -116,9 +136,16 @@ private struct SetRow: View {
     let previousText: String?
     let units: UnitSystem
     let isReadOnly: Bool
+    var isPlanning = false
+    var showsTick = true
     let onSetChanged: (ExerciseSet) -> Void
 
     @State private var outOfRange: String?
+
+    // While planning, a logged row reads back what was done and takes nothing.
+    private var isRecord: Bool { isPlanning && set.isCompleted }
+    private var isLocked: Bool { isReadOnly || isRecord }
+    private var writesTargets: Bool { isPlanning && !isRecord }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -145,7 +172,13 @@ private struct SetRow: View {
                 measureCell
                     .frame(maxWidth: .infinity)
 
-                tick
+                if showsTick {
+                    if isPlanning && !set.isCompleted {
+                        Color.clear.frame(width: checkSize, height: 1)
+                    } else {
+                        tick
+                    }
+                }
             }
             FieldError(message: outOfRange)
         }
@@ -153,8 +186,10 @@ private struct SetRow: View {
 
     private var weightCell: some View {
         NumberCell(
-            value: set.actualWeightKg.map { SetFormatting.weight($0, in: units) },
-            placeholder: set.targetWeightKg.map { SetFormatting.weight($0, in: units) },
+            value: (writesTargets ? set.targetWeightKg : set.actualWeightKg)
+                .map { SetFormatting.weight($0, in: units) },
+            placeholder: writesTargets
+                ? nil : set.targetWeightKg.map { SetFormatting.weight($0, in: units) },
             column: L10n.setWeightCell(
                 "\(set.setNumber)",
                 units == .imperial ? L10n.weightUnitPounds : L10n.weightUnitKilograms
@@ -167,12 +202,17 @@ private struct SetRow: View {
                     + (units == .imperial ? L10n.weightColumnLbs : L10n.weightColumn)
             ),
             check: { NumberRules.weight($0, in: units) },
-            isReadOnly: isReadOnly,
+            isReadOnly: isLocked,
             onChange: { entered in
                 var changed = set
-                changed.actualWeightKg = entered
+                let kilograms = entered
                     .flatMap(Double.init)
                     .map { WeightUnit.kilograms($0, in: units) }
+                if writesTargets {
+                    changed.targetWeightKg = kilograms
+                } else {
+                    changed.actualWeightKg = kilograms
+                }
                 onSetChanged(changed)
             },
             onOutOfRange: { outOfRange = $0 }
@@ -181,7 +221,7 @@ private struct SetRow: View {
 
     @ViewBuilder
     private var tick: some View {
-        if isReadOnly {
+        if isLocked {
             tickMark
                 .accessibilityLabel(set.isCompleted ? L10n.completed : L10n.notCompleted)
         } else {
@@ -211,36 +251,44 @@ private struct SetRow: View {
         switch measure {
         case .duration:
             DurationCell(
-                seconds: set.actualSeconds,
-                placeholderSeconds: set.targetSeconds,
+                seconds: writesTargets ? set.targetSeconds : set.actualSeconds,
+                placeholderSeconds: writesTargets ? nil : set.targetSeconds,
                 column: L10n.setTimeCell("\(set.setNumber)"),
                 rangeMessage: L10n.valueRangeHint(
                     L10n.timeColumn,
                     SetFormatting.seconds(NumberRules.lowestSeconds),
                     SetFormatting.seconds(NumberRules.maxSeconds)
                 ),
-                isReadOnly: isReadOnly,
+                isReadOnly: isLocked,
                 onChange: { entered in
                     var changed = set
-                    changed.actualSeconds = entered
+                    if writesTargets {
+                        changed.targetSeconds = entered
+                    } else {
+                        changed.actualSeconds = entered
+                    }
                     onSetChanged(changed)
                 },
                 onOutOfRange: { outOfRange = $0 }
             )
         default:
             NumberCell(
-                value: set.actualReps.map(String.init),
-                placeholder: set.targetReps.map(String.init),
+                value: (writesTargets ? set.targetReps : set.actualReps).map(String.init),
+                placeholder: writesTargets ? nil : set.targetReps.map(String.init),
                 column: L10n.setRepsCell("\(set.setNumber)"),
                 isDecimal: false,
                 rangeMessage: L10n.valueRangeHint(
                     L10n.repsColumn, "\(NumberRules.lowestReps)", "\(NumberRules.maxReps)"
                 ),
                 check: NumberRules.reps,
-                isReadOnly: isReadOnly,
+                isReadOnly: isLocked,
                 onChange: { entered in
                     var changed = set
-                    changed.actualReps = entered.flatMap(Int.init)
+                    if writesTargets {
+                        changed.targetReps = entered.flatMap(Int.init)
+                    } else {
+                        changed.actualReps = entered.flatMap(Int.init)
+                    }
                     onSetChanged(changed)
                 },
                 onOutOfRange: { outOfRange = $0 }

@@ -15,6 +15,10 @@ struct WorkoutDayCard: View {
     // Nil while the stored day is unadjusted, when its own columns still say
     // what the session is.
     var derived: DerivedDay?
+    // What can be done to this workout as part of the plan. Nil on a card
+    // nothing can be done to, so the header never carries a control that
+    // opens onto nothing.
+    var menu: DayMenuActions?
     let onTap: () -> Void
 
     private var headerIsDark: Bool { day.status != .notStarted }
@@ -36,6 +40,20 @@ struct WorkoutDayCard: View {
                 .strokeBorder(Color.outlineControl, lineWidth: 1)
         }
         .accessibilityElement(children: .combine)
+        // Over the card rather than inside its button: a control inside a
+        // button's label is part of that button, and tapping it would open
+        // the workout.
+        .overlay(alignment: .topTrailing) {
+            if let menu {
+                DayMenu(
+                    label: L10n.planDayOptions(day.title),
+                    tint: headerIsDark ? .onSurfaceEmphasis : .onSurface,
+                    actions: menu
+                )
+                .padding(.top, Spacing.extraSmall)
+                .padding(.trailing, Spacing.extraSmall)
+            }
+        }
     }
 
     private var header: some View {
@@ -57,6 +75,8 @@ struct WorkoutDayCard: View {
             .layoutPriority(1)
         }
         .padding(Spacing.card)
+        // Room for the menu that sits over this corner.
+        .padding(.trailing, menu == nil ? 0 : DayMenu.reservedWidth)
         .background(headerIsDark ? Color.surfaceEmphasis : Color.surfaceCard)
         .overlay(alignment: .top) {
             if headerIsDark {

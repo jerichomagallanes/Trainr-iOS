@@ -119,6 +119,117 @@ final class PaywallGateTests: XCTestCase {
         assertNoPrompt()
     }
 
+    // Shaping the week by hand is free, and stays free once the free week is
+    // spent. Each door into it is walked below, so a gate hung on one of them
+    // later fails by name.
+    @MainActor
+    func testEditingAndSavingAWorkoutIsNeverAsked() {
+        app = launchedSpent(.freshWeek)
+        XCTAssertTrue(app.staticTexts["YOUR WEEKLY WORKOUT PLAN"].waitForExistence(timeout: 20))
+        app.buttons["Options for Full Body Strength"].tap()
+        app.buttons["Edit workout"].tap()
+        XCTAssertTrue(app.staticTexts["EDIT WORKOUT"].waitForExistence(timeout: 5))
+        assertNoPrompt()
+
+        app.buttons["Options for Goblet Squats"].tap()
+        app.buttons["Remove"].tap()
+        app.buttons["SAVE WORKOUT"].tap()
+
+        XCTAssertTrue(app.staticTexts["YOUR WEEKLY WORKOUT PLAN"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Options for Full Body Strength"].waitForExistence(timeout: 5))
+        assertNoPrompt()
+    }
+
+    @MainActor
+    func testAddingAWorkoutIsNeverAsked() {
+        app = launchedSpent(.freshWeek)
+        XCTAssertTrue(app.staticTexts["YOUR WEEKLY WORKOUT PLAN"].waitForExistence(timeout: 20))
+        app.swipeUp(velocity: .fast)
+        app.buttons["ADD A WORKOUT"].tap()
+        XCTAssertTrue(app.staticTexts["Which day?"].waitForExistence(timeout: 5))
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", Self.weekday(daysFromToday: 1)))
+            .firstMatch.tap()
+
+        XCTAssertTrue(app.staticTexts["NEW WORKOUT"].waitForExistence(timeout: 5))
+        assertNoPrompt()
+    }
+
+    @MainActor
+    func testDuplicatingAWorkoutIsNeverAsked() {
+        app = launchedSpent(.freshWeek)
+        XCTAssertTrue(app.staticTexts["YOUR WEEKLY WORKOUT PLAN"].waitForExistence(timeout: 20))
+        app.buttons["Options for Full Body Strength"].tap()
+        app.buttons["Duplicate"].tap()
+        let tomorrow = Self.weekday(daysFromToday: 1)
+        let day = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", tomorrow)).firstMatch
+        XCTAssertTrue(day.waitForExistence(timeout: 5))
+        day.tap()
+
+        let copy = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS %@", "\(tomorrow), Full Body Strength, Not started")
+        ).firstMatch
+        XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        assertNoPrompt()
+    }
+
+    @MainActor
+    func testDeletingAWorkoutIsNeverAsked() {
+        app = launchedSpent(.freshWeek)
+        XCTAssertTrue(app.staticTexts["YOUR WEEKLY WORKOUT PLAN"].waitForExistence(timeout: 20))
+        app.buttons["Options for Lower Body Power"].tap()
+        app.buttons["Delete"].tap()
+        XCTAssertTrue(app.alerts["Delete this workout?"].waitForExistence(timeout: 3))
+        app.alerts.buttons["Delete workout"].tap()
+
+        XCTAssertFalse(app.buttons["Options for Lower Body Power"].waitForExistence(timeout: 3))
+        assertNoPrompt()
+    }
+
+    @MainActor
+    func testClearingTheWeekToBuildTheirOwnIsNeverAsked() {
+        app = launchedSpent(.freshWeek)
+        XCTAssertTrue(app.staticTexts["YOUR WEEKLY WORKOUT PLAN"].waitForExistence(timeout: 20))
+        app.buttons["Workout plan options"].tap()
+        app.buttons["Build my own week"].tap()
+        XCTAssertTrue(app.alerts["Build your own week?"].waitForExistence(timeout: 3))
+        app.alerts.buttons["Clear and build"].tap()
+
+        XCTAssertTrue(app.staticTexts["No workouts this week yet"].waitForExistence(timeout: 5))
+        assertNoPrompt()
+    }
+
+    // The free way on from a week that is over: an empty one of their own.
+    @MainActor
+    func testStartingAnOwnWeekAfterAFinishedOneIsNeverAsked() {
+        app = launchedSpent(.finishedWeek)
+        XCTAssertTrue(app.staticTexts["YOUR WEEKLY WORKOUT PLAN"].waitForExistence(timeout: 20))
+        app.buttons["Workout plan options"].tap()
+        app.buttons["Build my own week"].tap()
+
+        XCTAssertTrue(app.staticTexts["No workouts this week yet"].waitForExistence(timeout: 10))
+        assertNoPrompt()
+    }
+
+    // And from having no plan at all, where the only other way on is a week
+    // the app writes.
+    @MainActor
+    func testStartingAnOwnWeekWithNoPlanIsNeverAsked() {
+        app = launchedSpent(.noPlan)
+        XCTAssertTrue(app.buttons["CREATE MY WORKOUT PLAN"].waitForExistence(timeout: 20))
+        app.buttons["Build my own week"].tap()
+
+        XCTAssertTrue(app.staticTexts["No workouts this week yet"].waitForExistence(timeout: 10))
+        assertNoPrompt()
+    }
+
+    // The name of the weekday a number of days from today, as the app writes it.
+    private static func weekday(daysFromToday offset: Int) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US")
+        formatter.dateFormat = "EEEE"
+        return formatter.string(from: Date().addingTimeInterval(Double(offset) * 86_400))
+    }
+
     // The profile menu is the only way in for someone who has not hit the limit,
     // and the only way back for someone who has already paid.
     @MainActor

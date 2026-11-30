@@ -100,6 +100,11 @@ struct ExerciseCard<Extras: View>: View {
             // The muscles belong to the movement's name, not to the coaching
             // note under it, so the pair sits closer than the card's rhythm.
             VStack(alignment: .leading, spacing: Spacing.extraSmall) {
+                if let letter = exercise.supersetLetter {
+                    SupersetTag(letter: letter)
+                        .padding(.bottom, Spacing.extraSmall)
+                }
+
                 if !exercise.primaryMuscle.isEmpty {
                     muscles
                 }

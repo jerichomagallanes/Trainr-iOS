@@ -21,6 +21,13 @@ nonisolated struct ExerciseUi: Identifiable, Equatable, Sendable {
     // Every injury the client declared that this movement asks care with.
     var cautions: [Injury] = []
     var isCompleted = false
+    // How long the countdown between this movement's sets runs. Zero is none.
+    var restSeconds = 0
+    // Movements that share a group are a superset; the letter is what the card
+    // calls it, and is nil once the rest of the superset is not in today's
+    // session.
+    var supersetGroup: Int?
+    var supersetLetter: Int?
 
     var id: Int { position }
 

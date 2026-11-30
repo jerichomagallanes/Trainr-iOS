@@ -4,13 +4,16 @@ import Foundation
 // the engine's numbers. Next week is last week's movements, progressed from
 // what was lifted, for as long as every one of them still has a place; a
 // profile edit that rules one out, a split with no room for it, or a client
-// asking for new movements picks the week afresh.
+// asking for new movements picks the week afresh. A week the client shaped by
+// hand is never picked afresh on their behalf: it comes back as they left it,
+// progressed, until they ask for a new one.
 struct WeekPlanGenerator: PlanGenerator {
 
     private let catalog: any ExerciseCatalog
     private let builder: PlanSkeletonBuilder
     private let expander: PlanExpander
     private let parser: GeneratedPlanParser
+    private let custom: CustomWeekProgression
 
     private static let fnvOffset: Int32 = -2_128_831_035
     private static let fnvPrime: Int32 = 16_777_619
@@ -20,9 +23,16 @@ struct WeekPlanGenerator: PlanGenerator {
         builder = PlanSkeletonBuilder(catalog: catalog)
         expander = PlanExpander(catalog: catalog)
         parser = GeneratedPlanParser(catalog: catalog)
+        custom = CustomWeekProgression(catalog: catalog)
     }
 
     func generate(_ request: PlanRequest) async -> PlanGenerationResult {
+        // A week of theirs with nothing in it is not a shape to carry forward:
+        // asked for the next one, the app writes it, as it would a first.
+        if let theirs = request.previousWeek, theirs.origin == .custom, !request.freshCast,
+           !theirs.workoutDays.isEmpty {
+            return .generated(custom.next(after: theirs, request: request))
+        }
         guard !catalog.all.isEmpty else { return .failed }
         let skeleton = builder.build(request)
         guard skeleton.isComplete else { return .failed }

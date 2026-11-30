@@ -44,4 +44,34 @@ struct SessionEstimateTests {
                 < SessionEstimate.minutes(whole, user: user, scope: .wholeSession, catalog: testCatalog)
         )
     }
+
+    // Two movements done back to back share one rest a round, so the pair
+    // takes less time than the same two done one after the other.
+    @Test("A superset is counted with one rest a round")
+    func aSupersetRestsOnceARound() {
+        var bench = planned("barbell_bench_press", sets: 3, rest: 120)
+        var row = planned("barbell_bent_over_row", sets: 3, rest: 120)
+        let apart = testDay([bench, row])
+        bench.supersetGroup = 1
+        row.supersetGroup = 1
+        let together = testDay([bench, row])
+        let user = testUser()
+
+        let saved = SessionEstimate.minutes(apart, user: user, scope: .wholeSession, catalog: testCatalog)
+            - SessionEstimate.minutes(together, user: user, scope: .wholeSession, catalog: testCatalog)
+
+        #expect(saved == 4)
+        #expect(!SessionEstimate.restsBetweenSets(together, together.exercises[0]))
+        #expect(SessionEstimate.restsBetweenSets(together, together.exercises[1]))
+    }
+
+    @Test("A rest the client turned off is not replaced by the default")
+    func restOffStaysOff() {
+        var bench = planned("barbell_bench_press", sets: 3, rest: 0)
+        let user = testUser()
+
+        #expect(SessionEstimate.restSeconds(bench, user: user, catalog: testCatalog) == 0)
+        bench.restTime = nil
+        #expect(SessionEstimate.restSeconds(bench, user: user, catalog: testCatalog) > 0)
+    }
 }

@@ -12,6 +12,18 @@ nonisolated struct WeeklyPlan: Identifiable, Equatable, Sendable {
     var workoutDays: [WorkoutDay] = []
     var createdAt = Date()
     var updatedAt = Date()
+    var origin = PlanOrigin.generated
+}
+
+// Who shaped the week, which decides what the week after it is. A week the app
+// wrote is rebuilt around the client's answers and keeps its movements only
+// while each still has a place. A week the client changed by hand is theirs:
+// the next one keeps every workout, movement and set count exactly as they
+// left it and only moves the numbers. The raw values are the ones Android
+// stores, so the two apps spell a week's origin the same way.
+nonisolated enum PlanOrigin: String, Codable, CaseIterable, Sendable {
+    case generated = "GENERATED"
+    case custom = "CUSTOM"
 }
 
 nonisolated struct WeekOutline: Identifiable, Equatable, Sendable {
@@ -66,6 +78,14 @@ nonisolated struct WorkoutExercise: Identifiable, Equatable, Sendable {
     var isCompleted = false
     var notes = ""
     var addedBy: UUID?
+    // The reps the client typed for this movement, kept apart from the targets
+    // because those climb a rep before the load moves: without it, the week
+    // the load goes up has no way to know which number to come back to.
+    var pinnedReps: Int?
+    // Movements that share a number are done back to back, one set of each,
+    // with the rest taken after the last of them. Only the sharing means
+    // anything: the number itself is never shown.
+    var supersetGroup: Int?
 
     var isOmittedToday: Bool { !sets.isEmpty && sets.allSatisfy { $0.omittedBy != nil } }
 

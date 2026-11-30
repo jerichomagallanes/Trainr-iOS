@@ -62,6 +62,37 @@ final class NextWeekModel {
         isReady = true
     }
 
+    // An empty week for the client to fill, after the one that is over or as
+    // the first when there is none. Nothing is written for them, so nothing is
+    // charged: this is the way on that asks for no allowance at all.
+    func startOwnWeek() {
+        guard !isWorking else { return }
+        isWorking = true
+        beginRun()
+        defer { isWorking = false }
+
+        let store = dependencies.store
+        guard let user = dependencies.attempt("currentUser", { try store.currentUser() }),
+              let plans = dependencies.attempt("plans", { try store.plans(for: user.id) })
+        else { return }
+        let latest = plans.max(by: { $0.weekNumber < $1.weekNumber })
+        if let latest, !latest.isReadyForTheNextWeek() { return }
+        let number = (latest?.weekNumber ?? 0) + 1
+        guard dependencies.attempt("plan", { try store.plan(for: user.id, weekNumber: number) }) == nil
+        else { return }
+
+        wroteAWeek = wrote(
+            .own(
+                userID: user.id, weekNumber: number,
+                startingOn: latest.map(startAfter) ?? WorkoutWeek.startOfDay(),
+                title: latest?.title.withoutWeekNumber ?? WeeklyPlan.ownWeekTitle
+            ),
+            charging: false
+        )
+        guard wroteAWeek else { return }
+        isReady = true
+    }
+
     // Replaces the week you are in rather than adding one after it: the number
     // and the dates stay. The old week goes only once a replacement exists.
     func regenerateThisWeek() {

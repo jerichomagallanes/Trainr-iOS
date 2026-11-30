@@ -31,6 +31,7 @@ struct WeeklyPlanView: View {
     private let onOpenPro: () -> Void
     private let onStartNextWeek: () -> Void
     private let onRepeatWeek: () -> Void
+    private let onStartOwnWeek: () -> Void
     private let onRegenerateWeek: () -> Void
     private let onCreatePlan: () -> Void
     // The limit already confirmed for today's weekday travels with the tap, so
@@ -55,6 +56,7 @@ struct WeeklyPlanView: View {
         onOpenPro: @escaping () -> Void = {},
         onStartNextWeek: @escaping () -> Void = {},
         onRepeatWeek: @escaping () -> Void = {},
+        onStartOwnWeek: @escaping () -> Void = {},
         onRegenerateWeek: @escaping () -> Void = {},
         onCreatePlan: @escaping () -> Void = {},
         onAdjustToday: @escaping (WorkoutDay, Int) -> Void = { _, _ in },
@@ -76,6 +78,7 @@ struct WeeklyPlanView: View {
         self.onOpenPro = onOpenPro
         self.onStartNextWeek = onStartNextWeek
         self.onRepeatWeek = onRepeatWeek
+        self.onStartOwnWeek = onStartOwnWeek
         self.onRegenerateWeek = onRegenerateWeek
         self.onCreatePlan = onCreatePlan
         self.onAdjustToday = onAdjustToday
@@ -86,6 +89,12 @@ struct WeeklyPlanView: View {
     @State private var showLeaveDialog = false
     @State private var showRegenerateDialog = false
     @State private var showAbout = false
+    @State private var editing: EditTarget?
+    @State private var isAddingWorkout = false
+    @State private var showBuildMyOwn = false
+    @State private var dayToDuplicate: WeeklyPlanDay?
+    @State private var dayToDelete: WeeklyPlanDay?
+    @State private var adjustedDayToEdit: WeeklyPlanDay?
 
     private var state: WeeklyPlanState { model.state }
 
@@ -96,6 +105,10 @@ struct WeeklyPlanView: View {
     // Distinct from isBrowsedWeek: that decides what may be done to a week's
     // contents, this what may be done to the plan as a whole.
     private var isHome: Bool { onBack == nil }
+
+    // The plan is shaped on home and nowhere else: a week opened from Weekly
+    // Progress is a record, whichever week it is.
+    private var canShapePlan: Bool { isHome && state.isCurrentWeek }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -138,6 +151,40 @@ struct WeeklyPlanView: View {
         } message: {
             Text(L10n.leavePlanMessage)
         }
+        .modifier(PlanShaping(
+            state: state,
+            editing: $editing,
+            isAddingWorkout: $isAddingWorkout,
+            showBuildMyOwn: $showBuildMyOwn,
+            dayToDuplicate: $dayToDuplicate,
+            dayToDelete: $dayToDelete,
+            adjustedDayToEdit: $adjustedDayToEdit,
+            onDuplicate: model.duplicateDay,
+            onDelete: model.deleteDay,
+            onBuildMyOwn: model.buildMyOwnWeek,
+            // The cover comes down over a plan that was read before the edit.
+            onEdited: model.refresh
+        ))
+    }
+
+    // A copy needs somewhere to go and something to be a copy of. Each entry
+    // is there only when it can go ahead, so nothing in the menu ever answers
+    // with a refusal.
+    private func menu(for planDay: WeeklyPlanDay) -> DayMenuActions? {
+        guard canShapePlan else { return nil }
+        let actions = DayMenuActions(
+            onEdit: planDay.isFrozen ? nil : {
+                if planDay.isAdjusted {
+                    adjustedDayToEdit = planDay
+                } else {
+                    editing = EditTarget(dayID: planDay.day.id, dayNumber: planDay.day.dayNumber)
+                }
+            },
+            onDuplicate: state.freeDays.isEmpty || planDay.day.exercises.isEmpty
+                ? nil : { dayToDuplicate = planDay },
+            onDelete: planDay.canBeDeleted ? { dayToDelete = planDay } : nil
+        )
+        return actions.isEmpty ? nil : actions
     }
 
     private var loggedWorkouts: Int {
@@ -175,6 +222,7 @@ struct WeeklyPlanView: View {
                     finishedEarly: planDay.finishKind == .partial,
                     isAdjusted: planDay.isAdjusted,
                     derived: planDay.derived,
+                    menu: menu(for: planDay),
                     onTap: { onDayTap(planDay.day) }
                 )
                 .listRowSeparator(.hidden)
@@ -183,6 +231,31 @@ struct WeeklyPlanView: View {
                 .moveDisabled(isBrowsedWeek || planDay.isFrozen)
             }
             .onMove(perform: move)
+
+            if state.days.isEmpty {
+                VStack(alignment: .leading, spacing: Spacing.extraSmall) {
+                    Text(L10n.planEmptyWeekTitle)
+                        .font(.sectionTitle)
+                        .foregroundStyle(Color.onSurface)
+                    Text(L10n.planEmptyWeekMessage)
+                        .font(.body16)
+                        .foregroundStyle(Color.onSurfaceMuted)
+                }
+                .listRowSeparator(.hidden)
+                .listRowInsets(.init(top: 0, leading: 0, bottom: Spacing.medium, trailing: 0))
+                .listRowBackground(Color.clear)
+                .moveDisabled(true)
+            }
+
+            if canShapePlan && !state.freeDays.isEmpty {
+                PrimaryButton(title: L10n.planAddWorkout, isPrimary: false) {
+                    isAddingWorkout = true
+                }
+                .listRowSeparator(.hidden)
+                .listRowInsets(.init(top: 0, leading: 0, bottom: Spacing.medium, trailing: 0))
+                .listRowBackground(Color.clear)
+                .moveDisabled(true)
+            }
 
             if isHome && state.hasMemory {
                 TextAction(title: L10n.trainingPreferences, action: onTrainingPreferences)
@@ -260,6 +333,21 @@ struct WeeklyPlanView: View {
                             onRegenerateWeek()
                         }
                     }
+                }
+            }
+            // Offered while the week is still being trained and there is
+            // something untrained to clear; a week that is over offers the
+            // next one instead.
+            if canShapePlan && !state.canAddWeek && !state.untrainedDays.isEmpty {
+                Button(L10n.planBuildOwn) { showBuildMyOwn = true }
+            }
+            // The same words once the week is over, when they mean the next
+            // one: an empty week to fill, with nothing to clear and so nothing
+            // to confirm.
+            if isHome && state.canAddWeek {
+                Button(L10n.planBuildOwn) {
+                    onStartOwnWeek()
+                    model.refresh()
                 }
             }
             if isHome {
@@ -373,23 +461,10 @@ struct WeeklyPlanView: View {
     }
 
     private var noPlanYet: some View {
-        VStack(spacing: 0) {
-            Spacer()
-            Text(L10n.noPlanTitle)
-                .font(.screenTitle)
-                .foregroundStyle(Color.onSurface)
-                .multilineTextAlignment(.center)
-            Spacer().frame(height: Spacing.small)
-            Text(L10n.noPlanMessage)
-                .font(.body16)
-                .foregroundStyle(Color.onSurfaceMuted)
-                .multilineTextAlignment(.center)
-            Spacer().frame(height: Spacing.sectionGap)
-            PrimaryButton(title: L10n.createMyPlan, action: onCreatePlan)
-            Spacer()
+        NoPlanYet(onCreatePlan: onCreatePlan) {
+            onStartOwnWeek()
+            model.refresh()
         }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, Spacing.screen)
     }
 
     // The list hands back an insertion point, one past the source when a card

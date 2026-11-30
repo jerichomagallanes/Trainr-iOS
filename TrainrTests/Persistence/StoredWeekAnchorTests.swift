@@ -53,7 +53,7 @@ struct StoredWeekAnchorTests {
     // anchor already written as a calendar date would read it as the day before.
     @Test("Normalising twice west of Greenwich leaves the day where it is")
     func normalisingTwiceLeavesTheDayWhereItIs() throws {
-        let schema = Schema(versionedSchema: TrainrSchemaV2.self)
+        let schema = Schema(versionedSchema: TrainrSchemaV3.self)
         let context = ModelContext(try ModelContainer(
             for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         ))

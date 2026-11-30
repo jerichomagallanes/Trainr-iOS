@@ -5,6 +5,9 @@ nonisolated struct RoutineDetailState: Equatable, Sendable {
     var equipment: [String] = []
     var date = Date(timeIntervalSince1970: 0)
     var timer: ExerciseTimerUi?
+    // The pause after a ticked set. Its own state because it is its own thing:
+    // nobody starts it, and it never writes anything.
+    var rest: RestTimerUi?
     // One tutorial open at a time: a player exists for as long as its section
     // is open, not only while playing.
     var expandedVideo: ExpandedTutorialUi?
