@@ -1,7 +1,7 @@
 import Foundation
 
 // What a workout is mostly about, in the words people name their own by.
-nonisolated enum WorkoutFocus: Sendable, Equatable {
+nonisolated enum WorkoutFocus: Sendable, Hashable {
     case chest, back, shoulders, arms, core, legs, cardio, fullBody
 
     // A name for a workout nobody named: the one or two things it trains most,
@@ -27,8 +27,6 @@ nonisolated enum WorkoutFocus: Sendable, Equatable {
 
     private static let named = 2
 }
-
-extension WorkoutFocus: Hashable {}
 
 private nonisolated extension MuscleGroup {
     var focus: WorkoutFocus? {
