@@ -29,8 +29,8 @@ struct ExercisePickerView: View {
                     countFor: model.count,
                     onToggle: model.toggle,
                     onReplaceWith: onReplaceWith,
-                    onOpenExercise: onOpenExercise,
-                    onCreateOwn: onCreateOwn,
+                    onOpenExercise: { leaving(); onOpenExercise($0) },
+                    onCreateOwn: { leaving(); onCreateOwn($0) },
                     onAddSelected: { onAddSelected(model.state.selected) },
                     onBack: onBack
                 )
@@ -46,6 +46,12 @@ struct ExercisePickerView: View {
             onCreatedHandled()
         }
         .onChange(of: deletions) { model?.refresh() }
+    }
+
+    // A search left focused comes back focused, and the keyboard it brings
+    // back sits over the button that adds what was just ticked.
+    private func leaving() {
+        KeyboardDismiss.now()
     }
 }
 

@@ -351,7 +351,11 @@ final class BuildYourOwnWeekTests: XCTestCase {
         }
         app.buttons["CREATE EXERCISE"].tap()
 
+        // The search was focused on the way out. Coming back, the keyboard
+        // must not be over the button that adds what was just made.
         XCTAssertTrue(app.buttons["ADD 1 EXERCISE"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.keyboards.count, 0)
+        XCTAssertTrue(app.buttons["ADD 1 EXERCISE"].isHittable)
         app.buttons["ADD 1 EXERCISE"].tap()
         XCTAssertTrue(app.staticTexts["EDIT WORKOUT"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.text(containing: "7 Exercises").exists)
