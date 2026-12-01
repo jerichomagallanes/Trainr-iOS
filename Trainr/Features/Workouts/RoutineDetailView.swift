@@ -5,6 +5,7 @@ struct RoutineDetailView: View {
     // Owned here: a destination's body is rebuilt more than once, and a model
     // built alongside it would throw away the routine it had just read.
     @State private var model: RoutineDetailModel
+    @Environment(\.scenePhase) private var scenePhase
     @ScaledMetric(relativeTo: .subheadline) private var labelSize = TextRole.labelMedium.size
     private let onBack: () -> Void
     private let onDayCompleted: (Int, Int) -> Void
@@ -100,13 +101,24 @@ struct RoutineDetailView: View {
         // the confirmation is part of a day that can outlive its own week while
         // it is up.
         .onDayChange { model.load() }
-        .onAppear { model.screenCameBack(announcing: TimerAlert.fire) }
+        .onAppear { model.screenCameBack(announcing: TimerAlert.fire, restOver: TimerAlert.restOver) }
         .onDisappear { model.screenWentAway() }
+        // The phone locking and another app opening are leaving too, though
+        // the screen itself goes nowhere.
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .background: model.appWentAway()
+            case .active: model.appCameBack(announcing: TimerAlert.fire, restOver: TimerAlert.restOver)
+            default: break
+            }
+        }
     }
 
     private var routineScreen: some View {
         VStack(spacing: 0) {
-            TopBar(onBack: onBack)
+            TopBar(onBack: onBack) {
+                if let session = state.session { SessionClock(session: session) }
+            }
             if state.isLoaded {
                 content
             } else {
@@ -193,6 +205,11 @@ struct RoutineDetailView: View {
                 .dismissesKeyboardOnTap()
             }
             .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let rest = state.rest {
+                    RestBar(rest: rest, onAddTime: model.extendRest, onSkip: model.skipRest)
+                }
+            }
             .onChange(of: state.scrollToPosition) { _, position in
                 guard let position else { return }
                 withAnimation { scroll.scrollTo(position, anchor: .top) }
@@ -329,10 +346,13 @@ struct RoutineDetailView: View {
                     onDeleteSet: { model.deleteSet(numbered: $0.setNumber, at: exercise.position) },
                     isReadOnly: state.isReadOnly,
                     extras: {
-                        if !exercise.isCompleted && !state.isReadOnly {
+                        // Only where there is a hold to time. A countdown
+                        // already on the card stays until it is dismissed.
+                        let countdown = state.timer?.position == exercise.position ? state.timer : nil
+                        let hasAHoldToTime = countdown != nil || exercise.measuredSet != nil
+                        if !exercise.isCompleted && !state.isReadOnly && hasAHoldToTime {
                             ExerciseTimer(
-                                timer: state.timer?.position == exercise.position
-                                    ? state.timer : nil,
+                                timer: countdown,
                                 onStart: { model.startTimer(for: exercise) },
                                 onPause: model.pauseTimer,
                                 onResume: model.resumeTimer,

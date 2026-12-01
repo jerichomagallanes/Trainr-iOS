@@ -24,9 +24,13 @@ final class StaysWhereYouLeftItTests: XCTestCase {
     func testDarkModeLeavesARunningCountdownOnTheDayScreen() {
         app = .launched(.midWeek)
         XCTAssertTrue(app.staticTexts["YOUR WEEKLY WORKOUT PLAN"].waitForExistence(timeout: 20))
-        app.button(containing: "Lower Body Power").tap()
-        XCTAssertTrue(app.staticTexts["LOWER BODY POWER"].waitForExistence(timeout: 10))
-        app.buttons["Start timer"].firstMatch.tap()
+        // The day with a hold still to do: a countdown times a hold.
+        app.button(containing: "Cardio & Core").tap()
+        XCTAssertTrue(app.staticTexts["CARDIO & CORE"].waitForExistence(timeout: 10))
+        let start = app.buttons["Start timer"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        app.scrollUntilHittable(start)
+        start.tap()
         XCTAssertTrue(app.staticTexts["Exercise in progress…"].waitForExistence(timeout: 5))
         let clock = app.staticTexts.matching(
             NSPredicate(format: "label MATCHES %@", "^Time left: [0-9]+:[0-9]{2}$")
@@ -36,7 +40,7 @@ final class StaysWhereYouLeftItTests: XCTestCase {
         XCUIDevice.shared.appearance = .dark
         Thread.sleep(forTimeInterval: afterARepeatWouldHaveLanded)
 
-        XCTAssertTrue(app.staticTexts["LOWER BODY POWER"].exists)
+        XCTAssertTrue(app.staticTexts["CARDIO & CORE"].exists)
         XCTAssertFalse(app.staticTexts["YOUR WEEKLY WORKOUT PLAN"].exists)
         XCTAssertTrue(app.staticTexts["Exercise in progress…"].exists)
         XCTAssertNotEqual(clock.label, reading)

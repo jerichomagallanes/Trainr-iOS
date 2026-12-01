@@ -40,6 +40,17 @@ nonisolated enum MuscleGroup: String, Codable, CaseIterable, Sendable {
     }
 }
 
+// Anatomy read off a controlled vocabulary, the same way the day's equipment
+// is: LOWER_BACK is Lower Back everywhere, so there is nothing to translate
+// that the enum does not already say.
+nonisolated extension MuscleGroup {
+    var displayText: String {
+        rawValue.split(separator: "_")
+            .map { $0.prefix(1).uppercased() + $0.dropFirst().lowercased() }
+            .joined(separator: " ")
+    }
+}
+
 // Volume is counted per region, not per muscle. Twice a week for each of
 // twenty muscles is a week nobody has; twice a week for each of nine trainable
 // regions is what the frequency evidence actually asks for.

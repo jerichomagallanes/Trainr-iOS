@@ -445,4 +445,48 @@ struct NextWeekModelStoreTests {
 
         #expect(charges.count == 0)
     }
+
+    // MARK: - An empty week of their own
+
+    // The way on that asks for nothing: no week is written for them, so the
+    // generator is never asked and nothing is charged.
+    @Test("An own week follows the finished one, empty, and costs nothing")
+    func anOwnWeekCostsNothing() throws {
+        try save(week: 1, days: [day(1, .completed)])
+        let model = charging(RefusingGenerator())
+
+        model.startOwnWeek()
+
+        #expect(model.isReady)
+        #expect(charges.count == 0)
+        let week = try #require(try store.plan(for: userID, weekNumber: 2))
+        #expect(week.origin == .custom)
+        #expect(week.workoutDays.isEmpty)
+        // A title that was nothing but its week number keeps what it had.
+        #expect(week.title == "Week 1")
+    }
+
+    @Test("With no week at all, an own week is the first and starts today")
+    func theFirstOwnWeekStartsToday() throws {
+        let model = charging(RefusingGenerator())
+
+        model.startOwnWeek()
+
+        let week = try #require(try store.plan(for: userID, weekNumber: 1))
+        #expect(week.origin == .custom)
+        #expect(week.startDate == WorkoutWeek.startOfDay())
+        #expect(charges.count == 0)
+    }
+
+    // A week still being trained is the current one, and stays it.
+    @Test("An own week is not started over one still being trained")
+    func notOverAWeekInProgress() throws {
+        try save(week: 1, days: [day(1)])
+        let model = charging()
+
+        model.startOwnWeek()
+
+        #expect(!model.isReady)
+        #expect(try storedWeeks() == [1])
+    }
 }

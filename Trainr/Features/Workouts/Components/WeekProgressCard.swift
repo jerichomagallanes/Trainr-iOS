@@ -58,18 +58,37 @@ struct WeekProgressCard: View {
 
     private var footing: some View {
         HStack(spacing: Spacing.small) {
-            Text(L10n.daysCompletedFormat(
-                week.completedDays, week.totalDays, week.completionPercentage
-            ))
+            // Stacked rather than side by side: two figures and the arrow do
+            // not fit one line on a narrow phone.
+            VStack(alignment: .leading, spacing: Spacing.small) {
+                figure(L10n.daysCompletedFormat(
+                    week.completedDays, week.totalDays, week.completionPercentage
+                ))
+                if let trained = week.trainedMinutes {
+                    figure(L10n.weekTrainedFormat(Self.length(of: trained)))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            CardArrow()
+        }
+    }
+
+    private func figure(_ text: String) -> some View {
+        Text(text)
             .font(.labelMedium)
             .foregroundStyle(Color.onSurface)
             .padding(.horizontal, Spacing.card)
             .padding(.vertical, Spacing.snug)
             .background(Color.surfaceSunken, in: .rect(cornerRadius: CornerRadius.medium))
-            .frame(maxWidth: .infinity, alignment: .leading)
+    }
 
-            CardArrow()
-        }
+    // Minutes while there is less than an hour of them, hours and minutes after.
+    static func length(of minutes: Int) -> String {
+        let hours = minutes / 60
+        let rest = minutes % 60
+        if hours == 0 { return L10n.minutes(minutes) }
+        return rest == 0 ? L10n.hoursFormat(hours) : L10n.hoursMinutesFormat(hours, rest)
     }
 }
 

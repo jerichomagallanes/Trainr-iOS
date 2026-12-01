@@ -16,6 +16,11 @@ struct RoutineDetailModelTests {
 
     private func storedDay(_ dayNumber: Int) throws -> WorkoutDay { try fixture.storedDay(dayNumber) }
 
+    // A countdown times a hold, so the tests about it start one on the plank.
+    private func hold(_ model: RoutineDetailModel) throws -> ExerciseUi {
+        try #require(model.state.routine.exercises.first { $0.measure == .duration })
+    }
+
     init() throws {
         fixture = try RoutineDetailFixture()
     }
@@ -119,8 +124,8 @@ struct RoutineDetailModelTests {
     @Test("Finishing the routine stops a running timer")
     func completingClearsTheTimer() throws {
         let model = loaded(day: firstDayNumber)
-        let first = try #require(model.state.routine.exercises.first)
-        model.startTimer(for: first)
+        model.startTimer(for: try hold(model))
+        #expect(model.state.timer != nil)
 
         model.completeRoutine()
 
@@ -229,31 +234,43 @@ struct RoutineDetailModelTests {
     @Test("Starting a timer runs it against the exercise it was started for")
     func startingATimerRunsForThatExercise() throws {
         let model = loaded(day: firstDayNumber)
-        let first = try #require(model.state.routine.exercises.first)
+        let plank = try hold(model)
 
-        model.startTimer(for: first)
+        model.startTimer(for: plank)
 
         let timer = try #require(model.state.timer)
-        #expect(timer.position == first.position)
+        #expect(timer.position == plank.position)
         #expect(timer.isRunning)
     }
 
-    @Test("Starting another exercise's timer replaces the running one")
-    func onlyOneTimerRunsAtATime() throws {
+    // The pause between its sets is the rest's to count. A second clock over
+    // the same minutes would time nothing and log nothing, so there is none.
+    @Test("A movement counted in reps has no countdown to start")
+    func repsHaveNoCountdown() throws {
         let model = loaded(day: firstDayNumber)
-        let exercises = model.state.routine.exercises
-        try #require(exercises.count > 1)
-        model.startTimer(for: exercises[0])
+        let squat = try #require(model.state.routine.exercises.first { $0.measure != .duration })
 
-        model.startTimer(for: exercises[1])
+        model.startTimer(for: squat)
 
-        #expect(model.state.timer?.position == exercises[1].position)
+        #expect(model.state.timer == nil)
+    }
+
+    @Test("Asking a movement counted in reps for a countdown leaves a running one alone")
+    func repsDoNotTakeTheTimer() throws {
+        let model = loaded(day: firstDayNumber)
+        let plank = try hold(model)
+        let squat = try #require(model.state.routine.exercises.first { $0.measure != .duration })
+        model.startTimer(for: plank)
+
+        model.startTimer(for: squat)
+
+        #expect(model.state.timer?.position == plank.position)
     }
 
     @Test("Pausing holds the time and resuming sets it going again")
     func pausingAndResuming() throws {
         let model = loaded(day: firstDayNumber)
-        model.startTimer(for: try #require(model.state.routine.exercises.first))
+        model.startTimer(for: try hold(model))
 
         model.pauseTimer()
         #expect(model.state.timer?.isRunning == false)
@@ -265,8 +282,7 @@ struct RoutineDetailModelTests {
     @Test("Resetting returns to the top of the interval without leaving it")
     func resettingKeepsTheTimer() throws {
         let model = loaded(day: firstDayNumber)
-        let first = try #require(model.state.routine.exercises.first)
-        model.startTimer(for: first)
+        model.startTimer(for: try hold(model))
         let total = try #require(model.state.timer).totalSeconds
 
         model.resetTimer()
@@ -279,7 +295,8 @@ struct RoutineDetailModelTests {
     @Test("Stopping takes the timer away")
     func stoppingClearsTheTimer() throws {
         let model = loaded(day: firstDayNumber)
-        model.startTimer(for: try #require(model.state.routine.exercises.first))
+        model.startTimer(for: try hold(model))
+        #expect(model.state.timer != nil)
 
         model.stopTimer()
 
@@ -430,7 +447,7 @@ struct RoutineDetailModelTests {
     @Test("Leaving the screen stops the clock advancing")
     func theScreenGoingAwayStopsTheTimer() async throws {
         let model = loaded(day: firstDayNumber)
-        model.startTimer(for: try #require(model.state.routine.exercises.first))
+        model.startTimer(for: try hold(model))
         model.screenWentAway()
         let atRest = try #require(model.state.timer).remainingSeconds
 
@@ -462,13 +479,37 @@ struct RoutineDetailModelTests {
         #expect(model.state.routine.exercises.map(\.minutes) != day.visibleExercises.map(\.durationMinutes))
     }
 
-    @Test("A timer runs for the minutes the card shows")
-    func aTimerRunsForTheMinutesTheCardShows() throws {
+    // Each hold of a movement done in several is timed for itself: the
+    // countdown is one set long, not the minutes of the whole block.
+    @Test("A hold of several sets is timed one set at a time")
+    func severalHoldsAreTimedOneAtATime() throws {
         let model = loaded(day: firstDayNumber)
-        let first = try #require(model.state.routine.exercises.first)
+        let plank = try hold(model)
+        try #require(plank.sets.count > 1)
 
-        model.startTimer(for: first)
+        model.startTimer(for: plank)
 
-        #expect(model.state.timer?.totalSeconds == first.minutes * 60)
+        let timer = try #require(model.state.timer)
+        #expect(timer.totalSeconds == plank.sets[0].targetSeconds)
+        #expect(timer.setNumber == 1)
+        #expect(timer.totalSeconds < plank.minutes * 60)
+    }
+
+    // Ticking the set that was held puts the button back for the next one.
+    @Test("Ticking the set being held ends its countdown and the next times the next set")
+    func tickingTheHeldSetMakesWayForTheNext() throws {
+        let model = loaded(day: firstDayNumber)
+        let plank = try hold(model)
+        model.startTimer(for: plank)
+
+        var held = plank.sets[0]
+        held.isCompleted = true
+        model.update(held, at: plank.position)
+        #expect(model.state.timer == nil)
+
+        model.startTimer(for: try hold(model))
+        #expect(model.state.timer?.setNumber == 2)
+        model.stopTimer()
+        model.screenWentAway()
     }
 }

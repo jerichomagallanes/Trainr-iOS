@@ -212,16 +212,24 @@ enum UITestFixtures {
                     dayNumber: 1,
                     title: "Timed Core",
                     duration: 10,
-                    exerciseCount: 2,
+                    exerciseCount: 3,
                     exercises: [
                         WorkoutExercise(
                             exerciseKey: "plank", name: "Plank", measure: .duration,
-                            sets: [ExerciseSet(setNumber: 1)],
+                            sets: [ExerciseSet(setNumber: 1, targetSeconds: 10)],
                             durationMinutes: 1
                         ),
                         WorkoutExercise(
                             exerciseKey: "bicep_curl", name: "Bicep Curls", measure: .reps,
                             sets: [ExerciseSet(setNumber: 1, targetReps: 10)],
+                            durationMinutes: 1,
+                            // Long enough to leave the app in, short enough to wait out.
+                            restTime: 20
+                        ),
+                        // A hold that says no length: counted up, not down.
+                        WorkoutExercise(
+                            exerciseKey: "side_plank", name: "Side Plank", measure: .duration,
+                            sets: [ExerciseSet(setNumber: 1)],
                             durationMinutes: 1
                         )
                     ]

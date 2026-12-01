@@ -245,7 +245,8 @@ struct RoutineUiTests {
 
     @Test("The time measured fills the one set it measured and ticks nothing")
     func measuredTimeFillsOneSet() throws {
-        let logged = timedRoutine(sets: 1, seconds: 300).loggingMeasuredSeconds(240, at: 1)
+        let logged = timedRoutine(sets: 1, seconds: 300)
+            .loggingMeasuredSeconds(240, onSet: 1, at: 1)
 
         let exercise = try #require(logged.exercises.first)
         let set = try #require(exercise.sets.first)
@@ -258,19 +259,61 @@ struct RoutineUiTests {
         #expect(set.actualOrigin == .measured)
     }
 
-    // One countdown ran, so it is evidence for one set and not for several.
-    @Test("A timed exercise of several sets is left alone")
-    func severalTimedSetsAreLeftAlone() {
-        let routine = timedRoutine(sets: 3)
+    // One countdown ran, so it is evidence for the one set it timed and for
+    // none of the others.
+    @Test("On an exercise of several sets only the set that was timed is filled")
+    func onlyTheTimedSetIsFilled() throws {
+        let logged = timedRoutine(sets: 3).loggingMeasuredSeconds(60, onSet: 2, at: 1)
 
-        #expect(routine.loggingMeasuredSeconds(240, at: 1) == routine)
+        #expect(try #require(logged.exercises.first).sets.map(\.actualSeconds) == [nil, 60, nil])
+    }
+
+    // What the countdown times is the next hold still to do: not one already
+    // held or ticked, and nothing at all once every set is done.
+    @Test("The set a countdown times is the next one still to hold")
+    func theMeasuredSetIsTheNextHold() throws {
+        let fresh = timedRoutine(sets: 3)
+        #expect(fresh.exercises.first?.measuredSet?.setNumber == 1)
+
+        let firstHeld = fresh.loggingMeasuredSeconds(60, onSet: 1, at: 1)
+        #expect(firstHeld.exercises.first?.measuredSet?.setNumber == 2)
+
+        var allDone = fresh
+        for set in try #require(fresh.exercises.first).sets {
+            var ticked = set
+            ticked.isCompleted = true
+            allDone = allDone.updating(ticked, at: 1)
+        }
+        #expect(allDone.exercises.first?.measuredSet == nil)
+    }
+
+    // The pause between sets of a movement counted in reps is the rest's to
+    // count, so there is no hold on it for a second clock to time.
+    @Test("A movement counted in reps has no hold to time")
+    func repsHaveNoHoldToTime() {
+        #expect(routine(sets: [set(1), set(2)]).exercises.allSatisfy { $0.measuredSet == nil })
+    }
+
+    // There is nothing to count down from, so it is counted up instead: it is
+    // still a hold, and still the next one to time.
+    @Test("A hold that does not say how long is still the next one to time")
+    func anOpenHoldIsStillTheNextToTime() {
+        var open = timedRoutine(sets: 2)
+        open.exercises[0].sets = open.exercises[0].sets.map { set in
+            var blank = set
+            blank.targetSeconds = nil
+            return blank
+        }
+
+        #expect(open.exercises[0].measuredSet?.setNumber == 1)
+        #expect(open.exercises[0].measuredSet?.targetSeconds == nil)
     }
 
     @Test("A set already timed is not overwritten")
     func anAlreadyTimedSetIsKept() {
-        let logged = timedRoutine(sets: 1).loggingMeasuredSeconds(240, at: 1)
+        let logged = timedRoutine(sets: 1).loggingMeasuredSeconds(240, onSet: 1, at: 1)
 
-        #expect(logged.loggingMeasuredSeconds(90, at: 1) == logged)
+        #expect(logged.loggingMeasuredSeconds(90, onSet: 1, at: 1) == logged)
     }
 
     // Ticking is the person saying the set is done; a countdown ending after
@@ -282,14 +325,14 @@ struct RoutineUiTests {
         ticked.isCompleted = true
         let marked = start.updating(ticked, at: 1)
 
-        #expect(marked.loggingMeasuredSeconds(240, at: 1) == marked)
+        #expect(marked.loggingMeasuredSeconds(240, onSet: 1, at: 1) == marked)
     }
 
     @Test("An exercise counted in reps is never filled by the timer")
     func repsAreNeverFilledByTheTimer() {
         let start = routine(sets: [set(1), set(2)])
 
-        #expect(start.loggingMeasuredSeconds(240, at: 1) == start)
-        #expect(start.loggingMeasuredSeconds(240, at: 2) == start)
+        #expect(start.loggingMeasuredSeconds(240, onSet: 1, at: 1) == start)
+        #expect(start.loggingMeasuredSeconds(240, onSet: 1, at: 2) == start)
     }
 }

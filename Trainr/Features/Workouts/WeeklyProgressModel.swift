@@ -84,7 +84,15 @@ final class WeeklyProgressModel {
             totalDays: total,
             status: status,
             startDate: start,
-            endDate: WorkoutWeek.date(of: Constants.Workout.daysPerWeek, startingFrom: start)
+            endDate: WorkoutWeek.date(of: Constants.Workout.daysPerWeek, startingFrom: start),
+            trainedMinutes: trainedMinutes(in: plan)
         )
+    }
+
+    // The same minutes each workout's card shows, so the week's figure is the
+    // sum of what can be read off its days.
+    private static func trainedMinutes(in plan: WeeklyPlan) -> Int? {
+        let took = plan.workoutDays.compactMap { SessionClockUi.of($0)?.tookMinutes }
+        return took.isEmpty ? nil : took.reduce(0, +)
     }
 }

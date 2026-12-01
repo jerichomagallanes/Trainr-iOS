@@ -4,9 +4,8 @@ final class TimerFinishScreenTests: XCTestCase {
 
     private var app: XCUIApplication!
 
-    // Neither card prescribes a time of its own, so both count down the whole
-    // minute their block is given.
-    private let blockSeconds: TimeInterval = 60
+    // The hold asks for ten seconds, and that is what its countdown runs for.
+    private let holdSeconds: TimeInterval = 10
     private let settle: TimeInterval = 20
 
     override func setUp() {
@@ -21,13 +20,13 @@ final class TimerFinishScreenTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["TIMED CORE"].waitForExistence(timeout: 5))
     }
 
-    // Nought is the hold, one the block counted in reps: the cards keep the
-    // order the day stores them in.
+    private var timers: XCUIElementQuery {
+        app.buttons.matching(NSPredicate(format: "label == %@", "Start timer"))
+    }
+
     @MainActor
-    private func startTimer(at index: Int) {
-        let start = app.buttons
-            .matching(NSPredicate(format: "label == %@", "Start timer"))
-            .element(boundBy: index)
+    private func startTheHold() {
+        let start = timers.firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 5))
         app.scrollUntilHittable(start)
         start.tap()
@@ -44,14 +43,13 @@ final class TimerFinishScreenTests: XCTestCase {
         openTimedDay()
         let ticked = ticks.count
         let time = app.textFields.firstMatch
-        // A cell carries its target in its label, not its value, so a hold with
-        // nothing prescribed is the only cell whose time can have come from the
-        // countdown.
+        // A cell carries its target in its label, not its value, so a time in
+        // it afterwards can only have come from the countdown.
         XCTAssertEqual(time.value as? String ?? "", "")
-        startTimer(at: 0)
+        startTheHold()
 
         XCTAssertTrue(app.staticTexts["Time is up. Tick the set when you are done."]
-            .waitForExistence(timeout: blockSeconds + settle))
+            .waitForExistence(timeout: holdSeconds + settle))
 
         XCTAssertTrue(app.staticTexts["Time left: 0:00"].exists)
         XCTAssertFalse(app.buttons["Pause"].exists)
@@ -59,25 +57,53 @@ final class TimerFinishScreenTests: XCTestCase {
         XCTAssertTrue(app.buttons["Reset"].exists)
         XCTAssertTrue(app.buttons["Stop"].exists)
 
-        XCTAssertEqual(time.value as? String, "1:00")
+        XCTAssertEqual(time.value as? String, "0:10")
         XCTAssertEqual(ticks.count, ticked)
         XCTAssertFalse(app.ticks("Set complete", done: true).firstMatch.exists)
         XCTAssertFalse(app.ticks("Exercise complete", done: true).firstMatch.exists)
     }
 
-    // Running out is nobody doing the work: the numbers it used to write became
-    // next week's anchor.
+    // The pause between its sets is counted by the rest, so the movement
+    // counted in reps offers no timer of its own: the two on this day are the
+    // holds'.
     @MainActor
-    func testACountdownRunningOutOnAnExerciseCountedInRepsLogsNothing() {
+    func testAnExerciseCountedInRepsOffersNoCountdown() {
         openTimedDay()
-        let ticked = ticks.count
-        startTimer(at: 1)
 
-        XCTAssertTrue(app.staticTexts["Time is up. Tick the set when you are done."]
-            .waitForExistence(timeout: blockSeconds + settle))
+        XCTAssertTrue(app.text(containing: "Bicep Curls").waitForExistence(timeout: 5))
+        XCTAssertEqual(timers.count, 2)
+        XCTAssertEqual(app.ticks("Exercise complete", done: false).count, 3)
+    }
 
-        XCTAssertEqual(ticks.count, ticked)
+    // A hold that says no length has nothing to count down from, so it is
+    // counted up, and stopping the watch is the measurement.
+    @MainActor
+    func testAHoldThatSaysNoLengthIsCountedUpAndStoppingItLogsTheTime() {
+        openTimedDay()
+        let start = timers.element(boundBy: 1)
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        app.scrollUntilHittable(start)
+        start.tap()
+
+        let held = app.staticTexts.matching(
+            NSPredicate(format: "label MATCHES %@", "^Time held: 0:0[2-9]$")
+        ).firstMatch
+        XCTAssertTrue(held.waitForExistence(timeout: 15))
+        let stop = app.buttons["Stop"]
+        app.scrollUntilHittable(stop)
+        stop.tap()
+
+        // The watch has gone, the time it read is in the set's cell, and
+        // nothing was ticked for the person. With its one set held, that
+        // movement has no hold left to time.
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: stop)
+        waitForExpectations(timeout: 5)
+        XCTAssertEqual(timers.count, 1)
+        let cell = app.textFields.matching(
+            NSPredicate(format: "value MATCHES %@", "^0:0[2-9]$")
+        ).firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Time is up. Tick the set when you are done."].exists)
         XCTAssertFalse(app.ticks("Set complete", done: true).firstMatch.exists)
-        XCTAssertFalse(app.ticks("Exercise complete", done: true).firstMatch.exists)
     }
 }

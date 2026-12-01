@@ -249,4 +249,77 @@ final class SchemaMigrationTests {
 
         #expect(try store.plan(for: written.userID, weekNumber: 1)?.startDate == nil)
     }
+
+    // 2.0 is the build people have. Its store has to open under this one with
+    // every week still the app's own and nothing a client chose invented.
+    @Test("A store 2.0 wrote opens, and every week in it is still the app's own")
+    func aStoreFromTwoPointZeroOpens() throws {
+        let userID = UUID()
+        let setID = UUID()
+        do {
+            let schema = Schema(versionedSchema: TrainrSchemaV2.self)
+            let container = try ModelContainer(
+                for: schema, configurations: ModelConfiguration(schema: schema, url: file)
+            )
+            let context = ModelContext(container)
+
+            let user = TrainrSchemaV2.UserRecord()
+            user.id = userID
+            user.firstName = "Jericho"
+            user.fitnessGoal = FitnessGoal.muscleGain.rawValue
+            user.experienceLevel = ExperienceLevel.intermediate.rawValue
+            user.bodyUnitSystem = UnitSystem.metric.rawValue
+            context.insert(user)
+
+            let plan = TrainrSchemaV2.WeeklyPlanRecord()
+            plan.weekNumber = 1
+            plan.title = "Strength"
+            plan.startDate = Date(timeIntervalSince1970: 1_787_529_600)
+            plan.user = user
+            context.insert(plan)
+
+            let day = TrainrSchemaV2.WorkoutDayRecord()
+            day.dayNumber = 1
+            day.title = "Push"
+            day.status = WorkoutStatus.inProgress.rawValue
+            day.plan = plan
+            context.insert(day)
+
+            let bench = TrainrSchemaV2.WorkoutExerciseRecord()
+            bench.exerciseKey = "barbell_bench_press"
+            bench.name = "Bench Press (Barbell)"
+            bench.measure = ExerciseMeasure.weightAndReps.rawValue
+            bench.day = day
+            context.insert(bench)
+
+            let logged = TrainrSchemaV2.ExerciseSetRecord()
+            logged.id = setID
+            logged.setNumber = 1
+            logged.targetReps = 8
+            logged.targetWeightKg = 60
+            logged.actualReps = 8
+            logged.actualWeightKg = 60
+            logged.isCompleted = true
+            logged.actualOrigin = ActualOrigin.typed.rawValue
+            logged.exercise = bench
+            context.insert(logged)
+
+            let outcome = TrainrSchemaV2.SessionOutcomeRecord()
+            outcome.finishKind = FinishKind.partial.rawValue
+            outcome.day = day
+            context.insert(outcome)
+            try context.save()
+        }
+
+        let store = try openWithTheCurrentSchema()
+
+        let plan = try #require(try store.plan(for: userID, weekNumber: 1))
+        #expect(plan.origin == .generated)
+        let bench = try #require(plan.workoutDays.first?.exercises.first)
+        #expect(bench.pinnedReps == nil)
+        #expect(bench.sets.map(\.id) == [setID])
+        #expect(bench.sets.first?.actualReps == 8)
+        #expect(bench.sets.first?.actualOrigin == .typed)
+        #expect(try store.outcome(dayID: plan.workoutDays[0].id)?.finishKind == .partial)
+    }
 }

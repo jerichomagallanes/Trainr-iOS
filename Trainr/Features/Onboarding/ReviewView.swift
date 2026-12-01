@@ -5,6 +5,9 @@ struct ReviewView: View {
     var isRegenerating = false
     var isProfileUpdate = false
     let onConfirm: () -> Void
+    // Offered only where a first week is about to be written: someone who
+    // already knows what they train can start from an empty one instead.
+    var onBuildOwn: (() -> Void)?
     let onBack: () -> Void
     let onEdit: (Route) -> Void
 
@@ -18,6 +21,9 @@ struct ReviewView: View {
                     title: isProfileUpdate ? L10n.saveProfile : L10n.generateMyWorkoutPlan,
                     action: onConfirm
                 )
+                if let onBuildOwn {
+                    QuietAction(title: L10n.reviewBuildOwn, action: onBuildOwn)
+                }
                 // With the button rather than at the end of the scroll: this is
                 // the moment it matters. Under it rather than over it: the bar
                 // is capped, and whatever comes second is the part that scrolls.

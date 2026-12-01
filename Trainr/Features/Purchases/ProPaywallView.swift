@@ -418,6 +418,7 @@ struct ProPaywallView: View {
 
     private static let rows: [Row] = [
         Row(label: L10n.proCompareLogging, free: .yes, pro: .yes),
+        Row(label: L10n.proCompareOwn, free: .yes, pro: .yes),
         Row(label: L10n.proCompareTimer, free: .yes, pro: .yes),
         Row(label: L10n.proCompareHistory, free: .yes, pro: .yes),
         // Every week, not unlimited: a new week is offered once the current one

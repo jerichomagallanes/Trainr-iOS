@@ -183,6 +183,36 @@ nonisolated enum L10n {
     static func editSection(_ p1: String) -> String {
         String.localizedStringWithFormat(String(localized: "edit_section"), p1)
     }
+    static var editorAddExercise: String { String(localized: "editor_add_exercise") }
+    static var editorDiscardConfirm: String { String(localized: "editor_discard_confirm") }
+    static var editorDiscardMessage: String { String(localized: "editor_discard_message") }
+    static var editorDiscardTitle: String { String(localized: "editor_discard_title") }
+    static var editorEmpty: String { String(localized: "editor_empty") }
+    static func editorExerciseOptions(_ p1: String) -> String {
+        String.localizedStringWithFormat(String(localized: "editor_exercise_options"), p1)
+    }
+    static func editorFull(_ p1: Int) -> String {
+        String.localizedStringWithFormat(String(localized: "editor_full"), p1)
+    }
+    static var editorKeepEditing: String { String(localized: "editor_keep_editing") }
+    static var editorLoggedStays: String { String(localized: "editor_logged_stays") }
+    static var editorMissingAmount: String { String(localized: "editor_missing_amount") }
+    static func editorMoveDown(_ p1: String) -> String {
+        String.localizedStringWithFormat(String(localized: "editor_move_down"), p1)
+    }
+    static func editorMoveUp(_ p1: String) -> String {
+        String.localizedStringWithFormat(String(localized: "editor_move_up"), p1)
+    }
+    static var editorNameLabel: String { String(localized: "editor_name_label") }
+    static var editorOpenExercise: String { String(localized: "editor_open_exercise") }
+    static var editorRemove: String { String(localized: "editor_remove") }
+    static var editorReorder: String { String(localized: "editor_reorder") }
+    static var editorReorderHint: String { String(localized: "editor_reorder_hint") }
+    static var editorReplace: String { String(localized: "editor_replace") }
+    static var editorSupersetAdd: String { String(localized: "editor_superset_add") }
+    static var editorSupersetRemove: String { String(localized: "editor_superset_remove") }
+    static var editorTitleEdit: String { String(localized: "editor_title_edit") }
+    static var editorTitleNew: String { String(localized: "editor_title_new") }
     static var enterYourAge: String { String(localized: "enter_your_age") }
     static var enterYourFirstName: String { String(localized: "enter_your_first_name") }
     static var equipmentBarbell: String { String(localized: "equipment_barbell") }
@@ -201,8 +231,22 @@ nonisolated enum L10n {
     static var errorEnterName: String { String(localized: "error_enter_name") }
     static var errorEnterWeight: String { String(localized: "error_enter_weight") }
     static var estimatedWeightNote: String { String(localized: "estimated_weight_note") }
+    static var exerciseAddToWorkout: String { String(localized: "exercise_add_to_workout") }
+    static func exerciseChartDescription(_ p1: Int, _ p2: String, _ p3: String) -> String {
+        String.localizedStringWithFormat(String(localized: "exercise_chart_description"), p1, p2, p3)
+    }
+    static var exerciseChartReps: String { String(localized: "exercise_chart_reps") }
+    static var exerciseChartTime: String { String(localized: "exercise_chart_time") }
+    static var exerciseChartWeight: String { String(localized: "exercise_chart_weight") }
     static var exerciseComplete: String { String(localized: "exercise_complete") }
     static var exerciseInProgress: String { String(localized: "exercise_in_progress") }
+    static var exerciseNoHistory: String { String(localized: "exercise_no_history") }
+    static var exerciseNoHowTo: String { String(localized: "exercise_no_how_to") }
+    static var exerciseRecords: String { String(localized: "exercise_records") }
+    static var exerciseSessions: String { String(localized: "exercise_sessions") }
+    static var exerciseTabHistory: String { String(localized: "exercise_tab_history") }
+    static var exerciseTabHowTo: String { String(localized: "exercise_tab_how_to") }
+    static var exerciseUseInstead: String { String(localized: "exercise_use_instead") }
     static func exercisesCompletedOfFormat(_ p1: Int, _ p2: Int) -> String {
         String.localizedStringWithFormat(String(localized: "exercises_completed_of_format"), p1, p2)
     }
@@ -244,6 +288,14 @@ nonisolated enum L10n {
     static var flexibilityMobilityDescription: String { String(localized: "flexibility_mobility_description") }
     static var flexibilityMobilityGoal: String { String(localized: "flexibility_mobility_goal") }
     static var flexibleSchedule: String { String(localized: "flexible_schedule") }
+    static var focusArms: String { String(localized: "focus_arms") }
+    static var focusBack: String { String(localized: "focus_back") }
+    static var focusCardio: String { String(localized: "focus_cardio") }
+    static var focusChest: String { String(localized: "focus_chest") }
+    static var focusCore: String { String(localized: "focus_core") }
+    static var focusFullBody: String { String(localized: "focus_full_body") }
+    static var focusLegs: String { String(localized: "focus_legs") }
+    static var focusShoulders: String { String(localized: "focus_shoulders") }
     static var forget: String { String(localized: "forget") }
     static var forgetDoesNotRemoveWorkouts: String { String(localized: "forget_does_not_remove_workouts") }
     static var futureWorkoutsStillAsk: String { String(localized: "future_workouts_still_ask") }
@@ -282,6 +334,14 @@ nonisolated enum L10n {
     static var hideHowToPerform: String { String(localized: "hide_how_to_perform") }
     static var hideVideoTutorial: String { String(localized: "hide_video_tutorial") }
     static var hipProblemsInjury: String { String(localized: "hip_problems_injury") }
+    static var holdOverBody: String { String(localized: "hold_over_body") }
+    static var holdOverTitle: String { String(localized: "hold_over_title") }
+    static func hoursFormat(_ p1: Int) -> String {
+        String.localizedStringWithFormat(String(localized: "hours_format"), p1)
+    }
+    static func hoursMinutesFormat(_ p1: Int, _ p2: Int) -> String {
+        String.localizedStringWithFormat(String(localized: "hours_minutes_format"), p1, p2)
+    }
     static var howItFit: String { String(localized: "how_it_fit") }
     static var howToChooseWeight: String { String(localized: "how_to_choose_weight") }
     static var imperial: String { String(localized: "imperial") }
@@ -371,6 +431,31 @@ nonisolated enum L10n {
     static var outcomeSomethingElse: String { String(localized: "outcome_something_else") }
     static var outcomeStillTooLong: String { String(localized: "outcome_still_too_long") }
     static var overweight: String { String(localized: "overweight") }
+    static var ownCreate: String { String(localized: "own_create") }
+    static var ownDelete: String { String(localized: "own_delete") }
+    static var ownDeleteMessage: String { String(localized: "own_delete_message") }
+    static func ownDeleteTitle(_ p1: String) -> String {
+        String.localizedStringWithFormat(String(localized: "own_delete_title"), p1)
+    }
+    static var ownEdit: String { String(localized: "own_edit") }
+    static var ownEquipmentLabel: String { String(localized: "own_equipment_label") }
+    static var ownMeasureLabel: String { String(localized: "own_measure_label") }
+    static var ownMeasureLocked: String { String(localized: "own_measure_locked") }
+    static var ownMeasureReps: String { String(localized: "own_measure_reps") }
+    static var ownMeasureTime: String { String(localized: "own_measure_time") }
+    static var ownMeasureWeight: String { String(localized: "own_measure_weight") }
+    static var ownMuscleLabel: String { String(localized: "own_muscle_label") }
+    static var ownNameLabel: String { String(localized: "own_name_label") }
+    static var ownNamePlaceholder: String { String(localized: "own_name_placeholder") }
+    static var ownNameTaken: String { String(localized: "own_name_taken") }
+    static var ownNoHowTo: String { String(localized: "own_no_how_to") }
+    static var ownSave: String { String(localized: "own_save") }
+    static var ownTag: String { String(localized: "own_tag") }
+    static func ownTagAndMuscleFormat(_ p1: String, _ p2: String) -> String {
+        String.localizedStringWithFormat(String(localized: "own_tag_and_muscle_format"), p1, p2)
+    }
+    static var ownTitleEdit: String { String(localized: "own_title_edit") }
+    static var ownTitleNew: String { String(localized: "own_title_new") }
     static var painBody: String { String(localized: "pain_body") }
     static var painCardBody1: String { String(localized: "pain_card_body_1") }
     static var painCardBody2: String { String(localized: "pain_card_body_2") }
@@ -382,7 +467,73 @@ nonisolated enum L10n {
     static var personalInformation: String { String(localized: "personal_information") }
     static var personalTrainer: String { String(localized: "personal_trainer") }
     static var personalizedWorkoutPlans: String { String(localized: "personalized_workout_plans") }
+    static func pickerAboutExercise(_ p1: String) -> String {
+        String.localizedStringWithFormat(String(localized: "picker_about_exercise"), p1)
+    }
+    static func pickerAddCount(_ p1: Int) -> String {
+        String.localizedStringWithFormat(String(localized: "picker_add_count"), p1)
+    }
+    static var pickerAddNone: String { String(localized: "picker_add_none") }
+    static var pickerAll: String { String(localized: "picker_all") }
+    static var pickerAllEquipment: String { String(localized: "picker_all_equipment") }
+    static var pickerAllMuscles: String { String(localized: "picker_all_muscles") }
+    static var pickerClear: String { String(localized: "picker_clear") }
+    static var pickerCreateOwn: String { String(localized: "picker_create_own") }
+    static func pickerEquipmentChosen(_ p1: Int) -> String {
+        String.localizedStringWithFormat(String(localized: "picker_equipment_chosen"), p1)
+    }
+    static var pickerEquipmentTitle: String { String(localized: "picker_equipment_title") }
+    static var pickerInWorkout: String { String(localized: "picker_in_workout") }
+    static func pickerMusclesChosen(_ p1: Int) -> String {
+        String.localizedStringWithFormat(String(localized: "picker_muscles_chosen"), p1)
+    }
+    static var pickerMusclesCore: String { String(localized: "picker_muscles_core") }
+    static var pickerMusclesLower: String { String(localized: "picker_muscles_lower") }
+    static var pickerMusclesOther: String { String(localized: "picker_muscles_other") }
+    static var pickerMusclesTitle: String { String(localized: "picker_muscles_title") }
+    static var pickerMusclesUpper: String { String(localized: "picker_muscles_upper") }
+    static var pickerNothingFound: String { String(localized: "picker_nothing_found") }
+    static var pickerRecent: String { String(localized: "picker_recent") }
+    static func pickerResults(_ p1: Int) -> String {
+        String.localizedStringWithFormat(String(localized: "picker_results"), p1)
+    }
+    static var pickerSearch: String { String(localized: "picker_search") }
+    static func pickerShowCount(_ p1: Int) -> String {
+        String.localizedStringWithFormat(String(localized: "picker_show_count"), p1)
+    }
+    static var pickerSuggested: String { String(localized: "picker_suggested") }
+    static var pickerTitleAdd: String { String(localized: "picker_title_add") }
+    static var pickerTitleReplace: String { String(localized: "picker_title_replace") }
+    static var pickerYours: String { String(localized: "picker_yours") }
+    static var planAddWorkout: String { String(localized: "plan_add_workout") }
+    static var planBuildOwn: String { String(localized: "plan_build_own") }
+    static var planBuildOwnConfirm: String { String(localized: "plan_build_own_confirm") }
+    static func planBuildOwnMessage(_ p1: Int) -> String {
+        String.localizedStringWithFormat(String(localized: "plan_build_own_message"), p1)
+    }
+    static var planBuildOwnTitle: String { String(localized: "plan_build_own_title") }
+    static func planDayOptions(_ p1: String) -> String {
+        String.localizedStringWithFormat(String(localized: "plan_day_options"), p1)
+    }
+    static var planDeleteConfirm: String { String(localized: "plan_delete_confirm") }
+    static func planDeleteMessage(_ p1: String) -> String {
+        String.localizedStringWithFormat(String(localized: "plan_delete_message"), p1)
+    }
+    static var planDeleteTitle: String { String(localized: "plan_delete_title") }
+    static var planDeleteWorkout: String { String(localized: "plan_delete_workout") }
+    static var planDuplicateWorkout: String { String(localized: "plan_duplicate_workout") }
+    static var planEditAdjustedConfirm: String { String(localized: "plan_edit_adjusted_confirm") }
+    static var planEditAdjustedMessage: String { String(localized: "plan_edit_adjusted_message") }
+    static var planEditAdjustedTitle: String { String(localized: "plan_edit_adjusted_title") }
+    static var planEditWorkout: String { String(localized: "plan_edit_workout") }
+    static var planEmptyWeekMessage: String { String(localized: "plan_empty_week_message") }
+    static var planEmptyWeekTitle: String { String(localized: "plan_empty_week_title") }
     static var planOptions: String { String(localized: "plan_options") }
+    static var planPickDayAddTitle: String { String(localized: "plan_pick_day_add_title") }
+    static func planPickDayDuplicateTitle(_ p1: String) -> String {
+        String.localizedStringWithFormat(String(localized: "plan_pick_day_duplicate_title"), p1)
+    }
+    static var planPickDayHint: String { String(localized: "plan_pick_day_hint") }
     static var preferenceForgotten: String { String(localized: "preference_forgotten") }
     static var preferredFirstName: String { String(localized: "preferred_first_name") }
     static var previousColumn: String { String(localized: "previous_column") }
@@ -414,6 +565,7 @@ nonisolated enum L10n {
     static var proCompareLogging: String { String(localized: "pro_compare_logging") }
     static var proCompareNo: String { String(localized: "pro_compare_no") }
     static var proCompareOne: String { String(localized: "pro_compare_one") }
+    static var proCompareOwn: String { String(localized: "pro_compare_own") }
     static var proComparePro: String { String(localized: "pro_compare_pro") }
     static var proCompareRepeat: String { String(localized: "pro_compare_repeat") }
     static var proCompareRewrite: String { String(localized: "pro_compare_rewrite") }
@@ -505,6 +657,11 @@ nonisolated enum L10n {
     static var progressOneSessionCaveat: String { String(localized: "progress_one_session_caveat") }
     static var progressTowardGoal: String { String(localized: "progress_toward_goal") }
     static var readyForToday: String { String(localized: "ready_for_today") }
+    static var recordBestSet: String { String(localized: "record_best_set") }
+    static var recordHeaviest: String { String(localized: "record_heaviest") }
+    static var recordLongest: String { String(localized: "record_longest") }
+    static var recordMostReps: String { String(localized: "record_most_reps") }
+    static var recordOneRepMax: String { String(localized: "record_one_rep_max") }
     static var regeneratePlan: String { String(localized: "regenerate_plan") }
     static var regenerateWeek: String { String(localized: "regenerate_week") }
     static var regenerateWeekConfirm: String { String(localized: "regenerate_week_confirm") }
@@ -527,12 +684,41 @@ nonisolated enum L10n {
     }
     static var repeatThisWeek: String { String(localized: "repeat_this_week") }
     static var repsColumn: String { String(localized: "reps_column") }
+    static func repsCount(_ p1: Int) -> String {
+        String.localizedStringWithFormat(String(localized: "reps_count"), p1)
+    }
     static var resetTimer: String { String(localized: "reset_timer") }
+    static var restAddTime: String { String(localized: "rest_add_time") }
+    static var restAddTimeDescription: String { String(localized: "rest_add_time_description") }
+    static var restBetweenSets: String { String(localized: "rest_between_sets") }
+    static func restChangeDescription(_ p1: String) -> String {
+        String.localizedStringWithFormat(String(localized: "rest_change_description"), p1)
+    }
+    static func restMinutesFormat(_ p1: Int) -> String {
+        String.localizedStringWithFormat(String(localized: "rest_minutes_format"), p1)
+    }
+    static func restMinutesSecondsFormat(_ p1: Int, _ p2: Int) -> String {
+        String.localizedStringWithFormat(String(localized: "rest_minutes_seconds_format"), p1, p2)
+    }
+    static var restOff: String { String(localized: "rest_off") }
+    static var restOver: String { String(localized: "rest_over") }
+    static var restOverBody: String { String(localized: "rest_over_body") }
+    static var restOverTitle: String { String(localized: "rest_over_title") }
+    static func restRemaining(_ p1: String) -> String {
+        String.localizedStringWithFormat(String(localized: "rest_remaining"), p1)
+    }
+    static func restSecondsFormat(_ p1: Int) -> String {
+        String.localizedStringWithFormat(String(localized: "rest_seconds_format"), p1)
+    }
+    static var restSkip: String { String(localized: "rest_skip") }
+    static var restSkipDescription: String { String(localized: "rest_skip_description") }
+    static var restTitle: String { String(localized: "rest_title") }
     static var restoreRemainingPlan: String { String(localized: "restore_remaining_plan") }
     static var resumeTimer: String { String(localized: "resume_timer") }
     static var retry: String { String(localized: "retry") }
     static var returnToWorkout: String { String(localized: "return_to_workout") }
     static var reviewAllShortenedMessage: String { String(localized: "review_all_shortened_message") }
+    static var reviewBuildOwn: String { String(localized: "review_build_own") }
     static var reviewDescription: String { String(localized: "review_description") }
     static var reviewNotApplied: String { String(localized: "review_not_applied") }
     static func reviewOriginalRemainingFormat(_ p1: Int) -> String {
@@ -560,7 +746,21 @@ nonisolated enum L10n {
     static var sectionExpanded: String { String(localized: "section_expanded") }
     static var seeExactChanges: String { String(localized: "see_exact_changes") }
     static var selectDaysPlaceholder: String { String(localized: "select_days_placeholder") }
+    static func sessionBarDescription(_ p1: String, _ p2: String) -> String {
+        String.localizedStringWithFormat(String(localized: "session_bar_description"), p1, p2)
+    }
+    static var sessionBarResume: String { String(localized: "session_bar_resume") }
+    static var sessionBarTitle: String { String(localized: "session_bar_title") }
     static var sessionDuration: String { String(localized: "session_duration") }
+    static func sessionTimeDescription(_ p1: String) -> String {
+        String.localizedStringWithFormat(String(localized: "session_time_description"), p1)
+    }
+    static func sessionTookDescription(_ p1: String) -> String {
+        String.localizedStringWithFormat(String(localized: "session_took_description"), p1)
+    }
+    static func sessionTookFormat(_ p1: String) -> String {
+        String.localizedStringWithFormat(String(localized: "session_took_format"), p1)
+    }
     static func sessionsFallShortMessage(_ p1: Int) -> String {
         String.localizedStringWithFormat(String(localized: "sessions_fall_short_message"), p1)
     }
@@ -569,6 +769,9 @@ nonisolated enum L10n {
     }
     static var setColumn: String { String(localized: "set_column") }
     static var setComplete: String { String(localized: "set_complete") }
+    static func setLoadTimesRepsFormat(_ p1: String, _ p2: Int) -> String {
+        String.localizedStringWithFormat(String(localized: "set_load_times_reps_format"), p1, p2)
+    }
     static func setNumberLabel(_ p1: String) -> String {
         String.localizedStringWithFormat(String(localized: "set_number_label"), p1)
     }
@@ -608,16 +811,28 @@ nonisolated enum L10n {
     static var storeUnreadableRetry: String { String(localized: "store_unreadable_retry") }
     static var storeUnreadableTitle: String { String(localized: "store_unreadable_title") }
     static var submit: String { String(localized: "submit") }
+    static func supersetLabel(_ p1: String) -> String {
+        String.localizedStringWithFormat(String(localized: "superset_label"), p1)
+    }
+    static func supersetSheetHint(_ p1: String) -> String {
+        String.localizedStringWithFormat(String(localized: "superset_sheet_hint"), p1)
+    }
+    static var supersetSheetTitle: String { String(localized: "superset_sheet_title") }
     static var tellUsAboutYourself: String { String(localized: "tell_us_about_yourself") }
     static var tellUsHowItWent: String { String(localized: "tell_us_how_it_went") }
     static var thingsYouAskedToRemember: String { String(localized: "things_you_asked_to_remember") }
     static var timeColumn: String { String(localized: "time_column") }
     static var timeForWholeWorkout: String { String(localized: "time_for_whole_workout") }
+    static func timerElapsed(_ p1: String) -> String {
+        String.localizedStringWithFormat(String(localized: "timer_elapsed"), p1)
+    }
     static var timerFinished: String { String(localized: "timer_finished") }
     static var timerPaused: String { String(localized: "timer_paused") }
     static func timerRemaining(_ p1: String) -> String {
         String.localizedStringWithFormat(String(localized: "timer_remaining"), p1)
     }
+    static var timersChannelDescription: String { String(localized: "timers_channel_description") }
+    static var timersChannelName: String { String(localized: "timers_channel_name") }
     static var todayOnly: String { String(localized: "today_only") }
     static var todaysAdjustment: String { String(localized: "todays_adjustment") }
     static var trackWeeklyProgress: String { String(localized: "track_weekly_progress") }
@@ -675,6 +890,9 @@ nonisolated enum L10n {
     static func weekRangeParens(_ p1: String) -> String {
         String.localizedStringWithFormat(String(localized: "week_range_parens"), p1)
     }
+    static func weekTrainedFormat(_ p1: String) -> String {
+        String.localizedStringWithFormat(String(localized: "week_trained_format"), p1)
+    }
     static func weekdayPreferenceFormat(_ p1: String) -> String {
         String.localizedStringWithFormat(String(localized: "weekday_preference_format"), p1)
     }
@@ -697,6 +915,9 @@ nonisolated enum L10n {
     static var weightPlaceholderLbs: String { String(localized: "weight_placeholder_lbs") }
     static var weightUnitKilograms: String { String(localized: "weight_unit_kilograms") }
     static var weightUnitPounds: String { String(localized: "weight_unit_pounds") }
+    static func weightWithUnitFormat(_ p1: String, _ p2: String) -> String {
+        String.localizedStringWithFormat(String(localized: "weight_with_unit_format"), p1, p2)
+    }
     static var weightsInLabel: String { String(localized: "weights_in_label") }
     static var weightsMarkedIn: String { String(localized: "weights_marked_in") }
     static var welcomeTo: String { String(localized: "welcome_to") }
@@ -718,6 +939,7 @@ nonisolated enum L10n {
         String.localizedStringWithFormat(String(localized: "workout_days_option"), p1)
     }
     static var workoutDaysPerWeek: String { String(localized: "workout_days_per_week") }
+    static var workoutDefaultTitle: String { String(localized: "workout_default_title") }
     static var workoutSaved: String { String(localized: "workout_saved") }
     static var workoutSetupLabel: String { String(localized: "workout_setup_label") }
     static var wristPainInjury: String { String(localized: "wrist_pain_injury") }
