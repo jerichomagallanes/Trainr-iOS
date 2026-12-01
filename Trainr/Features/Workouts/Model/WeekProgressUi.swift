@@ -8,6 +8,10 @@ nonisolated struct WeekProgressUi: Identifiable, Equatable, Sendable {
     var status: WeekStatus
     var startDate: Date
     var endDate: Date
+    // What the week's sessions took, added up from the ones that were timed to
+    // an end. Nil when none was, which is every week trained before sessions
+    // were timed: no figure is better than a nought.
+    var trainedMinutes: Int?
 
     var id: UUID { planID }
 

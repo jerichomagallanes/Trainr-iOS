@@ -37,14 +37,12 @@ nonisolated struct ExerciseUi: Identifiable, Equatable, Sendable {
         measure == .weightAndReps && previousSets.isEmpty && sets.contains { $0.targetWeightKg != nil }
     }
 
-    // The set a countdown times: the next span of time still to be held, when
-    // it says how long. A movement counted in reps has none, and the time
-    // between its sets is the rest's to count.
+    // The set a timer times: the next span of time still to be held. One that
+    // says how long is counted down; one that does not is counted up until it
+    // is stopped. A movement counted in reps has none, and the time between
+    // its sets is the rest's to count.
     var measuredSet: ExerciseSet? {
-        guard measure == .duration, let next = sets.first(where: \.isStillToHold),
-              (next.targetSeconds ?? 0) > 0
-        else { return nil }
-        return next
+        measure == .duration ? sets.first(where: \.isStillToHold) : nil
     }
 }
 
@@ -71,6 +69,13 @@ nonisolated struct ExerciseTimerUi: Equatable, Sendable {
     // Ran out rather than was stopped: it stays on the row at 0:00 saying so,
     // and offers no way to carry on, because there is nothing left to count.
     var isFinished = false
+    // A hold that does not say how long is timed the other way: up from
+    // nothing, until it is stopped. Then the two below are the truth, and
+    // there is no end for the countdown's fields to describe.
+    var countsUp = false
+    var elapsedSeconds = 0
+    // Nil while paused, when elapsedSeconds is the truth instead.
+    var runningSince: Date?
 
     init(
         position: Int, exerciseID: UUID? = nil, setNumber: Int = 0, remainingSeconds: Int,
@@ -97,25 +102,60 @@ nonisolated struct ExerciseTimerUi: Equatable, Sendable {
         )
     }
 
+    // For a hold that says no length: counted up from nothing.
+    static func countingUp(
+        position: Int, exerciseID: UUID? = nil, setNumber: Int = 0, from now: Date
+    ) -> ExerciseTimerUi {
+        var timer = ExerciseTimerUi(
+            position: position, exerciseID: exerciseID, setNumber: setNumber,
+            remainingSeconds: 0, isRunning: true
+        )
+        timer.countsUp = true
+        timer.runningSince = now
+        return timer
+    }
+
     // Whole seconds, rounded up: zero only once the interval has truly ended.
     func remaining(at now: Date) -> Int {
         guard let endsAt else { return remainingSeconds }
         return max(Int(endsAt.timeIntervalSince(now).rounded(.up)), 0)
     }
 
+    // What an open hold has been held for. Whole seconds, rounded down: a
+    // second is counted once it has been held.
+    func elapsed(at now: Date) -> Int {
+        guard let runningSince else { return elapsedSeconds }
+        return min(max(Int(now.timeIntervalSince(runningSince)), 0), Self.longestOpenHold)
+    }
+
+    // False once there is nothing left to count: a countdown at its end, or an
+    // open hold left running so long that nobody is holding anything.
     mutating func advance(to now: Date) -> Bool {
+        if countsUp {
+            elapsedSeconds = elapsed(at: now)
+            return elapsedSeconds < Self.longestOpenHold
+        }
         remainingSeconds = remaining(at: now)
         return remainingSeconds > 0
     }
 
     mutating func pause(at now: Date) {
-        remainingSeconds = remaining(at: now)
-        endsAt = nil
+        if countsUp {
+            elapsedSeconds = elapsed(at: now)
+            runningSince = nil
+        } else {
+            remainingSeconds = remaining(at: now)
+            endsAt = nil
+        }
         isRunning = false
     }
 
     mutating func resume(at now: Date) {
-        endsAt = now.addingTimeInterval(TimeInterval(remainingSeconds))
+        if countsUp {
+            runningSince = now.addingTimeInterval(-TimeInterval(elapsedSeconds))
+        } else {
+            endsAt = now.addingTimeInterval(TimeInterval(remainingSeconds))
+        }
         isRunning = true
     }
 
@@ -131,7 +171,11 @@ nonisolated struct ExerciseTimerUi: Equatable, Sendable {
         endsAt = nil
         isRunning = false
         isFinished = false
+        elapsedSeconds = 0
+        runningSince = nil
     }
 
-    var display: String { SetFormatting.seconds(remainingSeconds) }
+    var display: String { SetFormatting.seconds(countsUp ? elapsedSeconds : remainingSeconds) }
+
+    static let longestOpenHold = 3600
 }

@@ -336,6 +336,12 @@ nonisolated enum L10n {
     static var hipProblemsInjury: String { String(localized: "hip_problems_injury") }
     static var holdOverBody: String { String(localized: "hold_over_body") }
     static var holdOverTitle: String { String(localized: "hold_over_title") }
+    static func hoursFormat(_ p1: Int) -> String {
+        String.localizedStringWithFormat(String(localized: "hours_format"), p1)
+    }
+    static func hoursMinutesFormat(_ p1: Int, _ p2: Int) -> String {
+        String.localizedStringWithFormat(String(localized: "hours_minutes_format"), p1, p2)
+    }
     static var howItFit: String { String(localized: "how_it_fit") }
     static var howToChooseWeight: String { String(localized: "how_to_choose_weight") }
     static var imperial: String { String(localized: "imperial") }
@@ -816,6 +822,9 @@ nonisolated enum L10n {
     static var thingsYouAskedToRemember: String { String(localized: "things_you_asked_to_remember") }
     static var timeColumn: String { String(localized: "time_column") }
     static var timeForWholeWorkout: String { String(localized: "time_for_whole_workout") }
+    static func timerElapsed(_ p1: String) -> String {
+        String.localizedStringWithFormat(String(localized: "timer_elapsed"), p1)
+    }
     static var timerFinished: String { String(localized: "timer_finished") }
     static var timerPaused: String { String(localized: "timer_paused") }
     static func timerRemaining(_ p1: String) -> String {
@@ -879,6 +888,9 @@ nonisolated enum L10n {
     }
     static func weekRangeParens(_ p1: String) -> String {
         String.localizedStringWithFormat(String(localized: "week_range_parens"), p1)
+    }
+    static func weekTrainedFormat(_ p1: String) -> String {
+        String.localizedStringWithFormat(String(localized: "week_trained_format"), p1)
     }
     static func weekdayPreferenceFormat(_ p1: String) -> String {
         String.localizedStringWithFormat(String(localized: "weekday_preference_format"), p1)

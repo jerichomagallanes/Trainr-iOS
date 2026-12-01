@@ -3163,6 +3163,28 @@
         }
       }
     },
+    "hours_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld h"
+          }
+        }
+      }
+    },
+    "hours_minutes_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld h %2$lld min"
+          }
+        }
+      }
+    },
     "how_it_fit": {
       "extractionState": "manual",
       "localizations": {
@@ -7489,6 +7511,17 @@
         }
       }
     },
+    "timer_elapsed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time held: %1$@"
+          }
+        }
+      }
+    },
     "timer_finished": {
       "extractionState": "manual",
       "localizations": {
@@ -7971,6 +8004,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "(%@)"
+          }
+        }
+      }
+    },
+    "week_trained_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ trained"
           }
         }
       }

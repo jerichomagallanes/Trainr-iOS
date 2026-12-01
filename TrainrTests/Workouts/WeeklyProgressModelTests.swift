@@ -112,6 +112,41 @@ struct WeeklyProgressModelTests {
         #expect(progress(early, daysLater: 1).status == .inProgress)
     }
 
+    // What the week's sessions took: the sum of the minutes each workout's
+    // card shows, from the ones that were timed to an end.
+    @Test("A week's trained time is what its timed sessions took")
+    func aWeeksTrainedTime() {
+        let nine = monday.addingTimeInterval(9 * 3600)
+        var first = day(1, .completed)
+        first.startedAt = nine
+        first.completedAt = nine.addingTimeInterval(41 * 60)
+        var second = day(2, .completed)
+        second.startedAt = nine
+        second.completedAt = nine.addingTimeInterval(52 * 60 + 1)
+
+        let week = progress(plan([first, second, day(3, .notStarted)], start: monday), daysLater: 3)
+
+        #expect(week.trainedMinutes == 41 + 53)
+    }
+
+    // Weeks trained before sessions were timed have no figure, not a nought.
+    @Test("A week with no timed session has no trained time")
+    func anUntimedWeekHasNoTrainedTime() {
+        var underWay = day(2, .inProgress)
+        underWay.startedAt = monday
+
+        let week = progress(plan([day(1, .completed), underWay], start: monday), daysLater: 3)
+
+        #expect(week.trainedMinutes == nil)
+    }
+
+    @Test("A length reads in minutes under an hour, and in hours after")
+    func lengthsRead() {
+        #expect(WeekProgressCard.length(of: 41) == "41 mins")
+        #expect(WeekProgressCard.length(of: 94) == "1 h 34 min")
+        #expect(WeekProgressCard.length(of: 120) == "2 h")
+    }
+
     @Test("The week runs from its start to the seventh day")
     func datesSpanTheWeek() {
         let week = progress(plan([day(1, .notStarted)], start: monday), daysLater: 1)

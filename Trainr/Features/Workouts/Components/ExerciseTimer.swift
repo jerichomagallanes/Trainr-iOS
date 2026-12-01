@@ -25,7 +25,10 @@ struct ExerciseTimer: View {
                 .font(.oneOff(24, .semibold))
                 .foregroundStyle(Color.brandStrong)
                 .monospacedDigit()
-                .accessibilityLabel(L10n.timerRemaining(timer.display))
+                // Counted up, the figure is what has been held, not what is left.
+                .accessibilityLabel(
+                    timer.countsUp ? L10n.timerElapsed(timer.display) : L10n.timerRemaining(timer.display)
+                )
                 .accessibilityAddTraits(.updatesFrequently)
             Text(note(timer))
                 .font(.body12)

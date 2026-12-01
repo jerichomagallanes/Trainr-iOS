@@ -64,14 +64,46 @@ final class TimerFinishScreenTests: XCTestCase {
     }
 
     // The pause between its sets is counted by the rest, so the movement
-    // counted in reps offers no countdown of its own: the one on this day is
-    // the hold's.
+    // counted in reps offers no timer of its own: the two on this day are the
+    // holds'.
     @MainActor
     func testAnExerciseCountedInRepsOffersNoCountdown() {
         openTimedDay()
 
         XCTAssertTrue(app.text(containing: "Bicep Curls").waitForExistence(timeout: 5))
+        XCTAssertEqual(timers.count, 2)
+        XCTAssertEqual(app.ticks("Exercise complete", done: false).count, 3)
+    }
+
+    // A hold that says no length has nothing to count down from, so it is
+    // counted up, and stopping the watch is the measurement.
+    @MainActor
+    func testAHoldThatSaysNoLengthIsCountedUpAndStoppingItLogsTheTime() {
+        openTimedDay()
+        let start = timers.element(boundBy: 1)
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        app.scrollUntilHittable(start)
+        start.tap()
+
+        let held = app.staticTexts.matching(
+            NSPredicate(format: "label MATCHES %@", "^Time held: 0:0[2-9]$")
+        ).firstMatch
+        XCTAssertTrue(held.waitForExistence(timeout: 15))
+        let stop = app.buttons["Stop"]
+        app.scrollUntilHittable(stop)
+        stop.tap()
+
+        // The watch has gone, the time it read is in the set's cell, and
+        // nothing was ticked for the person. With its one set held, that
+        // movement has no hold left to time.
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: stop)
+        waitForExpectations(timeout: 5)
         XCTAssertEqual(timers.count, 1)
-        XCTAssertEqual(app.ticks("Exercise complete", done: false).count, 2)
+        let cell = app.textFields.matching(
+            NSPredicate(format: "value MATCHES %@", "^0:0[2-9]$")
+        ).firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Time is up. Tick the set when you are done."].exists)
+        XCTAssertFalse(app.ticks("Set complete", done: true).firstMatch.exists)
     }
 }

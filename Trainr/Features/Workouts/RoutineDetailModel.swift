@@ -201,6 +201,7 @@ final class RoutineDetailModel {
         let was = completion(at: position)
         let wasTicked = isTicked(setNumber: set.setNumber, at: position)
         if set.isCompleted != wasTicked { reopen() }
+        let set = set.isCompleted && wasTicked == false ? withTheTimeItWasHeldFor(set, at: position) : set
         state.routine = state.routine.updating(set, at: position)
         reconcileCompletion(at: position, was: was)
         if set.isCompleted, wasTicked == false {
@@ -408,23 +409,30 @@ final class RoutineDetailModel {
 
     // MARK: - Timer
 
-    // A countdown times one hold: the next set of a movement measured in time,
-    // for as long as that set asks. A movement counted in reps has nothing to
-    // time. The pause between its sets is the rest's to count, and a second
-    // clock running over the same minutes would only be one more thing to read.
+    // A timer times one hold: the next set of a movement measured in time. A
+    // set that says how long is counted down for as long as it asks; one that
+    // does not is counted up until it is stopped, and what it was held for is
+    // what gets logged. A movement counted in reps has nothing to time. The
+    // pause between its sets is the rest's to count, and a second clock
+    // running over the same minutes would only be one more thing to read.
     func startTimer(for exercise: ExerciseUi) {
-        guard !state.isReadOnly, let hold = exercise.measuredSet,
-              let seconds = hold.targetSeconds
-        else { return }
+        guard !state.isReadOnly, let hold = exercise.measuredSet else { return }
         cancelTick()
         // Starting a movement's own countdown is starting the movement, and
         // the rest before it is over.
         restClock.cancel()
         beginSession()
-        state.timer = .running(
-            position: exercise.position, exerciseID: exercise.exerciseID,
-            setNumber: hold.setNumber, totalSeconds: seconds, from: Date()
-        )
+        if let seconds = hold.targetSeconds, seconds > 0 {
+            state.timer = .running(
+                position: exercise.position, exerciseID: exercise.exerciseID,
+                setNumber: hold.setNumber, totalSeconds: seconds, from: Date()
+            )
+        } else {
+            state.timer = .countingUp(
+                position: exercise.position, exerciseID: exercise.exerciseID,
+                setNumber: hold.setNumber, from: Date()
+            )
+        }
         startTicking()
     }
 
@@ -440,8 +448,12 @@ final class RoutineDetailModel {
         startTicking()
     }
 
+    // Stopping a countdown is giving it up: nothing was measured to its end.
+    // Stopping a hold that was being counted up is the measurement itself, so
+    // what it was held for is written to its set.
     func stopTimer() {
         cancelTick()
+        logTheOpenHold()
         state.timer = nil
         endSessionIfNothingIsDone()
     }
@@ -471,9 +483,17 @@ final class RoutineDetailModel {
 
     private func tick() -> Bool {
         guard var timer = state.timer else { return false }
-        if timer.advance(to: Date()) {
+        let now = Date()
+        if timer.advance(to: now) {
             state.timer = timer
             return true
+        }
+        // Nothing ends an open hold but the person: one left running for an
+        // hour only stops being counted.
+        if timer.countsUp {
+            timer.pause(at: now)
+            state.timer = timer
+            return false
         }
         finish(timer)
         return false
@@ -727,6 +747,36 @@ private extension RoutineDetailModel {
         storedDay = day
         dependencies.attempt("updateDay", { try dependencies.store.updateDay(day) })
         refreshSession()
+    }
+
+    // MARK: - An open hold
+
+    // What the watch read is written to the set it was timing, if it read
+    // anything.
+    func logTheOpenHold() {
+        guard let timer = state.timer, timer.countsUp else { return }
+        let held = timer.elapsed(at: Date())
+        guard held > 0 else { return }
+        state.routine = state.routine.loggingMeasuredSeconds(
+            held, onSet: timer.setNumber, at: timer.position
+        )
+        persistFilledSets(at: [timer.position])
+    }
+
+    // Ticking a set while its hold is still being counted up is stopping the
+    // watch: what it read is what was held, unless a time was typed instead.
+    func withTheTimeItWasHeldFor(_ set: ExerciseSet, at position: Int) -> ExerciseSet {
+        guard let timer = state.timer, timer.countsUp, timer.position == position,
+              timer.setNumber == set.setNumber, set.actualSeconds == nil
+        else { return set }
+        logTheOpenHold()
+        guard let held = state.routine.exercises.first(where: { $0.position == position })?
+            .sets.first(where: { $0.setNumber == set.setNumber })
+        else { return set }
+        var ticked = set
+        ticked.actualSeconds = held.actualSeconds
+        ticked.actualOrigin = held.actualOrigin
+        return ticked
     }
 
     // MARK: - The session clock

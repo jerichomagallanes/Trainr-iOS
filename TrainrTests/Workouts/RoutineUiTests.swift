@@ -294,8 +294,10 @@ struct RoutineUiTests {
         #expect(routine(sets: [set(1), set(2)]).exercises.allSatisfy { $0.measuredSet == nil })
     }
 
-    @Test("A hold that does not say how long has nothing to count down from")
-    func anOpenHoldHasNothingToCountDownFrom() {
+    // There is nothing to count down from, so it is counted up instead: it is
+    // still a hold, and still the next one to time.
+    @Test("A hold that does not say how long is still the next one to time")
+    func anOpenHoldIsStillTheNextToTime() {
         var open = timedRoutine(sets: 2)
         open.exercises[0].sets = open.exercises[0].sets.map { set in
             var blank = set
@@ -303,7 +305,8 @@ struct RoutineUiTests {
             return blank
         }
 
-        #expect(open.exercises[0].measuredSet == nil)
+        #expect(open.exercises[0].measuredSet?.setNumber == 1)
+        #expect(open.exercises[0].measuredSet?.targetSeconds == nil)
     }
 
     @Test("A set already timed is not overwritten")
