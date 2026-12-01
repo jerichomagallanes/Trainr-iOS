@@ -93,24 +93,23 @@ pbcopy < Trainr/Resources/GoogleService-Info.plist
 Firebase console → **Project settings → Your apps → Trainr (iOS) →
 GoogleService-Info.plist** if you need to download it again.
 
-## The variable
+## The marketing version
 
-**Settings → Secrets and variables → Actions → Variables → New repository
-variable.** A variable rather than a secret, because it is not one.
+The version a candidate carries: `1.1`, `2.0`, `1.0.2`. It is
+`MARKETING_VERSION` in `Trainr.xcodeproj`, committed on the release line rather
+than set in GitHub, and every target carries the same value. The build workflow
+reads it from there and passes it to `xcodebuild`; the Release workflow checks
+the same value against what the App Store sells. The build number needs
+nothing: it is asked of App Store Connect.
 
-### `MARKETING_VERSION`
-
-The version a candidate carries: `1.1`, `2.0`, `1.0.2`. The build workflow
-passes it to `xcodebuild` on the command line, so the project file is never
-edited to make a release — the `MARKETING_VERSION` committed in
-`Trainr.xcodeproj` is stale and is not the source of truth.
-
-Change it here the moment a release line starts a new version, before the first
-candidate of that version is built, and set Android's `versionName` in
-`app/build.gradle.kts` to the same string in the same sitting. It is the one
-number the two stores must agree on for one release of one product, and nothing
-links or checks them. The workflow stops if it is unset or does not look like a
-version number, but it cannot tell that you forgot to bump it.
+Change it on `version/X.Y` the moment a release line starts a new version,
+before the first candidate of that version is built, and set Android's
+`versionName` in `app/build.gradle.kts` to the same string in the same sitting.
+It is the one number the two stores must agree on for one release of one
+product, and nothing links or checks them. The workflow stops if the targets
+disagree or the value does not look like a version number, but it cannot tell
+that you forgot to bump it; App Store Connect refuses the upload once that
+version has been approved.
 
 ## Two settings in App Store Connect
 
@@ -123,7 +122,8 @@ hands the finished build to the group.
 
 **Before each promotion**, because the promotion never writes metadata: App
 Store Connect → **Distribution** → the iOS App version → create the version
-matching `MARKETING_VERSION` and fill in **What's New in This Version**. Leave
-the build empty. **Promote to production** selects the build you name, attaches
-it to that version and submits it; it stops with "could not find an editable
-version" if nobody prepared one, and it will never overwrite the text you wrote.
+matching the project's `MARKETING_VERSION` and fill in **What's New in This
+Version**. Leave the build empty. **Promote to production** selects the build
+you name, attaches it to that version and submits it; it stops with "could not
+find an editable version" if nobody prepared one, and it will never overwrite
+the text you wrote.
