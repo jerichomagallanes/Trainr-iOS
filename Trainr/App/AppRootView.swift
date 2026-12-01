@@ -20,7 +20,7 @@ struct AppRootView: View {
         .onAppear { if !hasOpened { open() } }
         // Whatever the lock screen said has been seen once the app is in front.
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { dependencies?.restAlerts.seen() }
+            if phase == .active { dependencies?.timerAlerts.seen() }
         }
     }
 

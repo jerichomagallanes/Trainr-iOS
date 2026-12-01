@@ -31,6 +31,8 @@ nonisolated struct WeeklyPlanDay: Identifiable, Equatable, Sendable {
 
     var isFrozen: Bool { isPast || day.status == .completed }
 
+    var sessionClock: SessionClockUi? { SessionClockUi.of(day) }
+
     // Logged work is never touched, so a workout that holds any cannot be
     // taken away; a finished or past one is a record and cannot be reshaped.
     var canBeDeleted: Bool { !isFrozen && !day.hasPerformedWork }
@@ -83,6 +85,16 @@ nonisolated struct WeeklyPlanState: Equatable, Sendable {
     }
 
     var nextWorkoutIsToday: Bool { nextWorkout?.isToday == true }
+
+    // The session under way, if there is one: begun and not finished, in a
+    // week that can still be trained. The newest, should two be open at once.
+    // Whether it has stood too long to count is the clock's to say, since
+    // that changes as the screen is looked at.
+    var liveSession: WeeklyPlanDay? {
+        guard !weekHasEnded else { return nil }
+        return days.filter { $0.day.startedAt != nil && $0.day.completedAt == nil }
+            .max { ($0.day.startedAt ?? .distantPast) < ($1.day.startedAt ?? .distantPast) }
+    }
 }
 
 @Observable

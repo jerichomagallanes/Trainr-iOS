@@ -5,6 +5,7 @@ struct RoutineDetailView: View {
     // Owned here: a destination's body is rebuilt more than once, and a model
     // built alongside it would throw away the routine it had just read.
     @State private var model: RoutineDetailModel
+    @Environment(\.scenePhase) private var scenePhase
     @ScaledMetric(relativeTo: .subheadline) private var labelSize = TextRole.labelMedium.size
     private let onBack: () -> Void
     private let onDayCompleted: (Int, Int) -> Void
@@ -102,6 +103,15 @@ struct RoutineDetailView: View {
         .onDayChange { model.load() }
         .onAppear { model.screenCameBack(announcing: TimerAlert.fire, restOver: TimerAlert.restOver) }
         .onDisappear { model.screenWentAway() }
+        // The phone locking and another app opening are leaving too, though
+        // the screen itself goes nowhere.
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .background: model.appWentAway()
+            case .active: model.appCameBack(announcing: TimerAlert.fire, restOver: TimerAlert.restOver)
+            default: break
+            }
+        }
     }
 
     private var routineScreen: some View {

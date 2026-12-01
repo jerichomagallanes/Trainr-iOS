@@ -216,7 +216,7 @@ enum UITestFixtures {
                     exercises: [
                         WorkoutExercise(
                             exerciseKey: "plank", name: "Plank", measure: .duration,
-                            sets: [ExerciseSet(setNumber: 1, targetSeconds: 5)],
+                            sets: [ExerciseSet(setNumber: 1, targetSeconds: 10)],
                             durationMinutes: 1
                         ),
                         WorkoutExercise(

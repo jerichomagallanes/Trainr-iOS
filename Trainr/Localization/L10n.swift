@@ -334,6 +334,8 @@ nonisolated enum L10n {
     static var hideHowToPerform: String { String(localized: "hide_how_to_perform") }
     static var hideVideoTutorial: String { String(localized: "hide_video_tutorial") }
     static var hipProblemsInjury: String { String(localized: "hip_problems_injury") }
+    static var holdOverBody: String { String(localized: "hold_over_body") }
+    static var holdOverTitle: String { String(localized: "hold_over_title") }
     static var howItFit: String { String(localized: "how_it_fit") }
     static var howToChooseWeight: String { String(localized: "how_to_choose_weight") }
     static var imperial: String { String(localized: "imperial") }
@@ -685,8 +687,6 @@ nonisolated enum L10n {
     static func restChangeDescription(_ p1: String) -> String {
         String.localizedStringWithFormat(String(localized: "rest_change_description"), p1)
     }
-    static var restChannelDescription: String { String(localized: "rest_channel_description") }
-    static var restChannelName: String { String(localized: "rest_channel_name") }
     static func restMinutesFormat(_ p1: Int) -> String {
         String.localizedStringWithFormat(String(localized: "rest_minutes_format"), p1)
     }
@@ -739,12 +739,20 @@ nonisolated enum L10n {
     static var sectionExpanded: String { String(localized: "section_expanded") }
     static var seeExactChanges: String { String(localized: "see_exact_changes") }
     static var selectDaysPlaceholder: String { String(localized: "select_days_placeholder") }
+    static func sessionBarDescription(_ p1: String, _ p2: String) -> String {
+        String.localizedStringWithFormat(String(localized: "session_bar_description"), p1, p2)
+    }
+    static var sessionBarResume: String { String(localized: "session_bar_resume") }
+    static var sessionBarTitle: String { String(localized: "session_bar_title") }
     static var sessionDuration: String { String(localized: "session_duration") }
     static func sessionTimeDescription(_ p1: String) -> String {
         String.localizedStringWithFormat(String(localized: "session_time_description"), p1)
     }
     static func sessionTookDescription(_ p1: String) -> String {
         String.localizedStringWithFormat(String(localized: "session_took_description"), p1)
+    }
+    static func sessionTookFormat(_ p1: String) -> String {
+        String.localizedStringWithFormat(String(localized: "session_took_format"), p1)
     }
     static func sessionsFallShortMessage(_ p1: Int) -> String {
         String.localizedStringWithFormat(String(localized: "sessions_fall_short_message"), p1)
@@ -813,6 +821,8 @@ nonisolated enum L10n {
     static func timerRemaining(_ p1: String) -> String {
         String.localizedStringWithFormat(String(localized: "timer_remaining"), p1)
     }
+    static var timersChannelDescription: String { String(localized: "timers_channel_description") }
+    static var timersChannelName: String { String(localized: "timers_channel_name") }
     static var todayOnly: String { String(localized: "today_only") }
     static var todaysAdjustment: String { String(localized: "todays_adjustment") }
     static var trackWeeklyProgress: String { String(localized: "track_weekly_progress") }

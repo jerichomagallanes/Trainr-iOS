@@ -1,10 +1,10 @@
 import Foundation
 import UserNotifications
 
-// The one thing the app ever puts on the lock screen: that the rest is over.
-// With the app in front the system shows nothing, which is right: the screen
-// says it there, and plays its own tone.
-nonisolated struct UserNotifications: RestNotificationCenter {
+// The only things the app ever puts on the lock screen: that a rest is over,
+// and that a timed set is. With the app in front the system shows nothing,
+// which is right: the screen says it there, and plays its own tone.
+nonisolated struct UserNotifications: TimerNotificationCenter {
 
     func mayNotify() async -> Bool {
         switch await status() {
@@ -15,29 +15,30 @@ nonisolated struct UserNotifications: RestNotificationCenter {
         }
     }
 
-    func deliver(after interval: TimeInterval) {
+    func deliver(_ countdown: Countdown, after interval: TimeInterval) {
         let content = UNMutableNotificationContent()
-        content.title = L10n.restOverTitle
-        content.body = L10n.restOverBody
+        content.title = Self.title(of: countdown)
+        content.body = Self.body(of: countdown)
         content.sound = .default
-        // The same identifier every time, so a rest given more time replaces
-        // its own notification rather than leaving the earlier one to ring.
+        // The same identifier every time, so a countdown given more time
+        // replaces its own notification rather than leaving the earlier one
+        // to ring.
         let request = UNNotificationRequest(
-            identifier: Self.identifier,
+            identifier: Self.identifier(of: countdown),
             content: content,
             trigger: UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
         )
         UNUserNotificationCenter.current().add(request)
     }
 
-    func withdrawPending() {
+    func withdrawPending(_ countdown: Countdown) {
         UNUserNotificationCenter.current()
-            .removePendingNotificationRequests(withIdentifiers: [Self.identifier])
+            .removePendingNotificationRequests(withIdentifiers: [Self.identifier(of: countdown)])
     }
 
-    func withdrawDelivered() {
+    func withdrawDelivered(_ countdowns: [Countdown]) {
         UNUserNotificationCenter.current()
-            .removeDeliveredNotifications(withIdentifiers: [Self.identifier])
+            .removeDeliveredNotifications(withIdentifiers: countdowns.map(Self.identifier(of:)))
     }
 
     private func status() async -> UNAuthorizationStatus {
@@ -58,5 +59,24 @@ nonisolated struct UserNotifications: RestNotificationCenter {
         }
     }
 
-    static let identifier = "rest-over"
+    static func identifier(of countdown: Countdown) -> String {
+        switch countdown {
+        case .rest: "rest-over"
+        case .hold: "hold-over"
+        }
+    }
+
+    private static func title(of countdown: Countdown) -> String {
+        switch countdown {
+        case .rest: L10n.restOverTitle
+        case .hold: L10n.holdOverTitle
+        }
+    }
+
+    private static func body(of countdown: Countdown) -> String {
+        switch countdown {
+        case .rest: L10n.restOverBody
+        case .hold: L10n.holdOverBody
+        }
+    }
 }

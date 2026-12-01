@@ -29,6 +29,9 @@ final class RoutineDetailModel {
 
     private var ticker: Task<Void, Never>?
     private let restClock: RestClock
+    // Whether the workout is the screen being looked at, apart from whether
+    // the app is: only then is the app coming and going any of its business.
+    @ObservationIgnored private var isOnScreen = false
     // Nil when the routine came from no stored day, so nothing persists rows
     // that do not exist.
     private var storedDay: WorkoutDay?
@@ -41,7 +44,7 @@ final class RoutineDetailModel {
         self.requestedDayNumber = dayNumber
         self.requestedWeekNumber = weekNumber.flatMap { $0 > 0 ? $0 : nil }
         self.wallClock = wallClock
-        self.restClock = RestClock(alerts: dependencies.restAlerts)
+        self.restClock = RestClock(alerts: dependencies.timerAlerts)
         state.dayNumber = dayNumber
         restClock.onChange = { [weak self] in self?.state.rest = $0 }
         restClock.onFinished = { [weak self] in self?.onRestFinished?() }
@@ -450,7 +453,13 @@ final class RoutineDetailModel {
 
     // Weak on purpose: there is no deinit to cancel from, because a deinit
     // cannot touch main-actor state.
+    //
+    // The app stops counting when it is suspended, so the end of the hold is
+    // handed to the system as well, for the lock screen to say.
     private func startTicking() {
+        if let end = state.timer?.endsAt {
+            dependencies.timerAlerts.schedule(.hold, endingAt: end)
+        }
         ticker = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
@@ -484,15 +493,38 @@ final class RoutineDetailModel {
         onTimerFinished?()
     }
 
+    // Whatever stops the count calls its alert off with it: a hold that is
+    // paused, stopped or replaced, or whose screen has gone, is not one the
+    // lock screen should end. Only running out leaves the alert alone,
+    // because that alert is ringing.
     private func cancelTick() {
+        stopCounting()
+        dependencies.timerAlerts.cancel(.hold)
+    }
+
+    private func stopCounting() {
         ticker?.cancel()
         ticker = nil
     }
 
+    // Finishing the last outstanding day ends the week, not just the day.
+    static func completesTheWeek(_ counted: [Bool], dayNumber: Int) -> Bool {
+        counted.enumerated()
+            .filter { index, _ in index != dayNumber - 1 }
+            .allSatisfy { _, countsAsCompleted in countsAsCompleted }
+    }
+}
+
+// MARK: - Leaving and coming back
+
+extension RoutineDetailModel {
+
     // The model outlives the view, held as @State until SwiftUI drops the
     // destination, so without this the loop keeps ticking and writing for a
-    // screen nobody is looking at.
+    // screen nobody is looking at. The alerts go with the screen too: a
+    // countdown with no screen to come back to has nothing to announce.
     func screenWentAway() {
+        isOnScreen = false
         cancelTick()
         restClock.pause()
         onTimerFinished = nil
@@ -507,6 +539,7 @@ final class RoutineDetailModel {
     func screenCameBack(
         announcing announce: @escaping () -> Void, restOver: @escaping () -> Void = {}
     ) {
+        isOnScreen = true
         defer {
             onTimerFinished = announce
             onRestFinished = restOver
@@ -518,11 +551,26 @@ final class RoutineDetailModel {
         startTicking()
     }
 
-    // Finishing the last outstanding day ends the week, not just the day.
-    static func completesTheWeek(_ counted: [Bool], dayNumber: Int) -> Bool {
-        counted.enumerated()
-            .filter { index, _ in index != dayNumber - 1 }
-            .allSatisfy { _, countsAsCompleted in countsAsCompleted }
+    // The app left the front with this screen on it: the phone was locked, or
+    // another app opened. Counting stops, as it does when the screen goes, but
+    // the lock screen keeps what it was given. Saying the end from there is
+    // the whole point, and the screen says nothing about an end it was not in
+    // front for.
+    func appWentAway() {
+        guard isOnScreen else { return }
+        stopCounting()
+        restClock.suspend()
+        onTimerFinished = nil
+        onRestFinished = nil
+    }
+
+    // And came back: whatever ran out in between is shown as over, in silence,
+    // and what is still running carries on counting.
+    func appCameBack(
+        announcing announce: @escaping () -> Void, restOver: @escaping () -> Void = {}
+    ) {
+        guard isOnScreen else { return }
+        screenCameBack(announcing: announce, restOver: restOver)
     }
 }
 

@@ -16,9 +16,10 @@ final class AppDependencies {
     // The only path allowed to change today's plan, and it shares the store's
     // container so both read the one open database.
     let adjustments: AdjustmentStore
-    // What says a rest is over on the lock screen. Silent unless the running
-    // app asks for the real one: no test or preview should reach the system.
-    let restAlerts: any RestAlerts
+    // What says a countdown is over on the lock screen. Silent unless the
+    // running app asks for the real one: no test or preview should reach the
+    // system.
+    let timerAlerts: any TimerAlerts
 
     init(
         store: TrainingStore,
@@ -27,10 +28,10 @@ final class AppDependencies {
         catalog: any ExerciseCatalog = BundleExerciseCatalog(),
         interpreter: any IntentInterpreter = UnavailableInterpreter(),
         modelInstaller: any LocalModelInstaller = UnavailableModelInstaller(),
-        restAlerts: any RestAlerts = SilentRestAlerts()
+        timerAlerts: any TimerAlerts = SilentTimerAlerts()
     ) {
         self.store = store
-        self.restAlerts = restAlerts
+        self.timerAlerts = timerAlerts
         self.planGenerator = planGenerator
         self.breadcrumbs = breadcrumbs
         // Whatever catalog is handed in, the client's own movements sit beside
@@ -105,7 +106,7 @@ final class AppDependencies {
             // A launch on a throwaway store is a test, and a system prompt over
             // the screen under test would stop every tap after it. The one
             // test that is about the notification asks for the real thing.
-            restAlerts: startsFresh && !asksForRealAlerts ? SilentRestAlerts() : SystemRestAlerts()
+            timerAlerts: startsFresh && !asksForRealAlerts ? SilentTimerAlerts() : SystemTimerAlerts()
         )
     }
 
@@ -119,7 +120,7 @@ final class AppDependencies {
 
     private static var asksForRealAlerts: Bool {
         #if DEBUG
-        ProcessInfo.processInfo.arguments.contains("-systemRestAlerts")
+        ProcessInfo.processInfo.arguments.contains("-systemTimerAlerts")
         #else
         false
         #endif

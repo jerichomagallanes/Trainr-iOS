@@ -11,16 +11,16 @@ final class RestClock {
 
     private var ticker: Task<Void, Never>?
     // What says the rest is over where this clock cannot: on the lock screen.
-    private let alerts: any RestAlerts
+    private let alerts: any TimerAlerts
 
-    init(alerts: any RestAlerts = SilentRestAlerts()) {
+    init(alerts: any TimerAlerts = SilentTimerAlerts()) {
         self.alerts = alerts
     }
 
     func start(_ rest: RestTimerUi) {
         stopTicking()
         set(rest)
-        alerts.schedule(endingAt: rest.endsAt)
+        alerts.schedule(.rest, endingAt: rest.endsAt)
         startTicking()
     }
 
@@ -30,7 +30,7 @@ final class RestClock {
         stopTicking()
         guard rest != nil else { return }
         set(nil)
-        alerts.cancel()
+        alerts.cancel(.rest)
     }
 
     // Un-ticking the set that started a rest takes the rest back with it.
@@ -43,7 +43,7 @@ final class RestClock {
         guard var extended = rest else { return }
         extended.extend(by: seconds, at: now)
         set(extended)
-        alerts.schedule(endingAt: extended.endsAt)
+        alerts.schedule(.rest, endingAt: extended.endsAt)
     }
 
     // The screen went away. The rest keeps its end time, so nothing is lost by
@@ -51,14 +51,18 @@ final class RestClock {
     // rest with no bar to come back to has nothing to announce.
     func pause() {
         stopTicking()
-        if rest != nil { alerts.cancel() }
+        if rest != nil { alerts.cancel(.rest) }
     }
+
+    // The app left the front. Counting stops, but the alert stays: saying the
+    // end from the lock screen is what it is for.
+    func suspend() { stopTicking() }
 
     // And came back: a rest that ran out in between is simply over, and one
     // still running is handed to the lock screen again.
     func resume(at now: Date = Date()) {
         guard rest != nil, ticker == nil, tick(at: now), let rest else { return }
-        alerts.schedule(endingAt: rest.endsAt)
+        alerts.schedule(.rest, endingAt: rest.endsAt)
         startTicking()
     }
 
@@ -71,16 +75,12 @@ final class RestClock {
             set(counted)
             return true
         }
+        // Nothing is called off here: the alert for this rest is ringing, or
+        // about to.
         set(nil)
-        // An app that was suspended through the end comes back to a bar that
-        // has gone, not to an alarm for something long over: the lock screen
-        // said it when it happened. Nothing is called off here either, because
-        // that alert is ringing, or about to.
-        if now.timeIntervalSince(counted.endsAt) < Self.heardWithin { onFinished() }
+        onFinished()
         return false
     }
-
-    private static let heardWithin: TimeInterval = 3
 
     private func set(_ rest: RestTimerUi?) {
         self.rest = rest

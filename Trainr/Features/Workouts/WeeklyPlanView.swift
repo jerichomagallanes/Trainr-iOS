@@ -399,18 +399,19 @@ struct WeeklyPlanView: View {
     // next one is home's business.
     private var bottomAction: some View {
         VStack(spacing: 0) {
-            if let next = state.nextWorkout, !isBrowsedWeek {
-                pinned {
-                    PrimaryButton(
-                        title: state.nextWorkoutIsToday
-                            ? L10n.startTodaysWorkout : L10n.startNextWorkout,
-                        action: { onStartWorkout(next.day) }
-                    )
+            // A session already under way comes before the next one to start:
+            // the way back into it stands where the start button would, for as
+            // long as it is still a session.
+            if let live = state.liveSession, !isBrowsedWeek, let clock = live.sessionClock {
+                TimelineView(.periodic(from: clock.startedAt, by: 1)) { moment in
+                    if let seconds = clock.seconds(at: moment.date) {
+                        SessionBar(title: live.day.title, seconds: seconds) { onStartWorkout(live.day) }
+                    } else {
+                        nextAction
+                    }
                 }
-            } else if isHome && state.canStartNextWeek {
-                pinned {
-                    PrimaryButton(title: L10n.generateNextWeek, action: onStartNextWeek)
-                }
+            } else {
+                nextAction
             }
             // The one ad in the app, under the action rather than beside anything
             // that scrolls, and gone the moment Pro is active.
@@ -423,6 +424,20 @@ struct WeeklyPlanView: View {
                     .padding(.bottom, Spacing.small)
                     .background(Color.surfaceRaised)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var nextAction: some View {
+        if let next = state.nextWorkout, !isBrowsedWeek {
+            pinned {
+                PrimaryButton(
+                    title: state.nextWorkoutIsToday ? L10n.startTodaysWorkout : L10n.startNextWorkout,
+                    action: { onStartWorkout(next.day) }
+                )
+            }
+        } else if isHome && state.canStartNextWeek {
+            pinned { PrimaryButton(title: L10n.generateNextWeek, action: onStartNextWeek) }
         }
     }
 

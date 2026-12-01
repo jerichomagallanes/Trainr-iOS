@@ -31,10 +31,17 @@ final class SessionClockScreenTests: XCTestCase {
         tick.tap()
         XCTAssertTrue(clock(in: app).waitForExistence(timeout: 5))
 
-        // The start is the day's, not the screen's: leaving loses nothing.
+        // The start is the day's, not the screen's: leaving loses nothing, and
+        // the plan says a workout is under way where its start button was.
         app.buttons["Back"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["YOUR WEEKLY WORKOUT PLAN"].waitForExistence(timeout: 10))
-        app.button(containing: "Lower Body Power").tap()
+        let bar = app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "Workout in progress, Lower Body Power")
+        ).firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.button(startingWith: "START").exists)
+
+        bar.tap()
         XCTAssertTrue(app.staticTexts["LOWER BODY POWER"].waitForExistence(timeout: 5))
         XCTAssertTrue(clock(in: app).waitForExistence(timeout: 5))
     }

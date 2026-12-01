@@ -21,7 +21,14 @@ struct WorkoutDayCard: View {
     var menu: DayMenuActions?
     let onTap: () -> Void
 
-    private var headerIsDark: Bool { day.status != .notStarted }
+    // A set ticked is a workout begun. The stored status only moves once a
+    // whole exercise is finished, and a card reading "Not started" over a bar
+    // that says a workout is in progress would be two answers to one question.
+    private var status: WorkoutStatus {
+        day.status == .notStarted && day.hasPerformedWork ? .inProgress : day.status
+    }
+
+    private var headerIsDark: Bool { status != .notStarted }
 
     var body: some View {
         Button(action: onTap) {
@@ -68,7 +75,7 @@ struct WorkoutDayCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             WorkoutStatusChip(
-                status: day.status, isMissed: isMissed, isPartlyDone: isPartlyDone,
+                status: status, isMissed: isMissed, isPartlyDone: isPartlyDone,
                 finishedEarly: finishedEarly, isAdjusted: isAdjusted,
                 hasPerformedWork: day.hasPerformedWork
             )
@@ -85,11 +92,20 @@ struct WorkoutDayCard: View {
         }
     }
 
+    // For a workout that is over and was timed, what it took is the number
+    // worth reading, so it stands where the length the plan gave the day did.
+    private var length: String {
+        guard let took = SessionClockUi.of(day)?.tookMinutes else {
+            return L10n.minutes(derived?.minutes ?? day.duration)
+        }
+        return L10n.sessionTookFormat(L10n.minutes(took))
+    }
+
     private var details: some View {
         HStack(spacing: Spacing.small) {
             VStack(alignment: .leading, spacing: Spacing.small) {
                 Label {
-                    Text(L10n.minutes(derived?.minutes ?? day.duration))
+                    Text(length)
                         .font(.body14)
                         .foregroundStyle(Color.onSurfaceStrong)
                 } icon: {

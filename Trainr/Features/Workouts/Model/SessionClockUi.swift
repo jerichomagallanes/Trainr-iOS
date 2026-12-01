@@ -18,6 +18,18 @@ nonisolated struct SessionClockUi: Equatable, Sendable {
         return Int(span)
     }
 
+    // What a finished session took, in whole minutes and never fewer than
+    // one. Nil while it is still going, and whenever seconds(at:) is.
+    var tookMinutes: Int? {
+        guard let endedAt, let seconds = seconds(at: endedAt) else { return nil }
+        return max((seconds + 59) / 60, 1)
+    }
+
+    // The clock of a day, when it has one: a day begun.
+    static func of(_ day: WorkoutDay) -> SessionClockUi? {
+        day.startedAt.map { SessionClockUi(startedAt: $0, endedAt: day.completedAt) }
+    }
+
     // Minutes and seconds, and hours only once there is one.
     static func display(_ seconds: Int) -> String {
         let hours = seconds / 3600

@@ -4,8 +4,8 @@ final class TimerFinishScreenTests: XCTestCase {
 
     private var app: XCUIApplication!
 
-    // The hold asks for five seconds, and that is what its countdown runs for.
-    private let holdSeconds: TimeInterval = 5
+    // The hold asks for ten seconds, and that is what its countdown runs for.
+    private let holdSeconds: TimeInterval = 10
     private let settle: TimeInterval = 20
 
     override func setUp() {
@@ -57,7 +57,7 @@ final class TimerFinishScreenTests: XCTestCase {
         XCTAssertTrue(app.buttons["Reset"].exists)
         XCTAssertTrue(app.buttons["Stop"].exists)
 
-        XCTAssertEqual(time.value as? String, "0:05")
+        XCTAssertEqual(time.value as? String, "0:10")
         XCTAssertEqual(ticks.count, ticked)
         XCTAssertFalse(app.ticks("Set complete", done: true).firstMatch.exists)
         XCTAssertFalse(app.ticks("Exercise complete", done: true).firstMatch.exists)

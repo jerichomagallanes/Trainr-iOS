@@ -3141,6 +3141,28 @@
         }
       }
     },
+    "hold_over_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tick the set when you're done."
+          }
+        }
+      }
+    },
+    "hold_over_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time is up"
+          }
+        }
+      }
+    },
     "how_it_fit": {
       "extractionState": "manual",
       "localizations": {
@@ -6474,28 +6496,6 @@
         }
       }
     },
-    "rest_channel_description": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tells you when a rest between sets is over."
-          }
-        }
-      }
-    },
-    "rest_channel_name": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rest timer"
-          }
-        }
-      }
-    },
     "rest_minutes_format": {
       "extractionState": "manual",
       "localizations": {
@@ -6938,6 +6938,39 @@
         }
       }
     },
+    "session_bar_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Workout in progress, %1$@: %2$@. Resume."
+          }
+        }
+      }
+    },
+    "session_bar_resume": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume"
+          }
+        }
+      }
+    },
+    "session_bar_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Workout in progress"
+          }
+        }
+      }
+    },
     "session_duration": {
       "extractionState": "manual",
       "localizations": {
@@ -6967,6 +7000,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Workout took %1$@"
+          }
+        }
+      }
+    },
+    "session_took_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Took %1$@"
           }
         }
       }
@@ -7474,6 +7518,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Time left: %1$@"
+          }
+        }
+      }
+    },
+    "timers_channel_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tells you when a rest or a timed set is over."
+          }
+        }
+      }
+    },
+    "timers_channel_name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Workout timers"
           }
         }
       }
