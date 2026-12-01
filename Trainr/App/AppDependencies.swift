@@ -16,6 +16,9 @@ final class AppDependencies {
     // The only path allowed to change today's plan, and it shares the store's
     // container so both read the one open database.
     let adjustments: AdjustmentStore
+    // What says a rest is over on the lock screen. Silent unless the running
+    // app asks for the real one: no test or preview should reach the system.
+    let restAlerts: any RestAlerts
 
     init(
         store: TrainingStore,
@@ -23,9 +26,11 @@ final class AppDependencies {
         breadcrumbs: any Breadcrumbs,
         catalog: any ExerciseCatalog = BundleExerciseCatalog(),
         interpreter: any IntentInterpreter = UnavailableInterpreter(),
-        modelInstaller: any LocalModelInstaller = UnavailableModelInstaller()
+        modelInstaller: any LocalModelInstaller = UnavailableModelInstaller(),
+        restAlerts: any RestAlerts = SilentRestAlerts()
     ) {
         self.store = store
+        self.restAlerts = restAlerts
         self.planGenerator = planGenerator
         self.breadcrumbs = breadcrumbs
         // Whatever catalog is handed in, the client's own movements sit beside
@@ -96,7 +101,11 @@ final class AppDependencies {
             breadcrumbs: breadcrumbs,
             catalog: shelf,
             interpreter: LlamaIntentInterpreter(installer: installer, eligibility: .current, model: engine),
-            modelInstaller: installer
+            modelInstaller: installer,
+            // A launch on a throwaway store is a test, and a system prompt over
+            // the screen under test would stop every tap after it. The one
+            // test that is about the notification asks for the real thing.
+            restAlerts: startsFresh && !asksForRealAlerts ? SilentRestAlerts() : SystemRestAlerts()
         )
     }
 
@@ -106,6 +115,14 @@ final class AppDependencies {
         return AppDependencies(
             store: store, planGenerator: WeekPlanGenerator(), breadcrumbs: NoBreadcrumbs()
         )
+    }
+
+    private static var asksForRealAlerts: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-systemRestAlerts")
+        #else
+        false
+        #endif
     }
 
     private static var startsFresh: Bool {

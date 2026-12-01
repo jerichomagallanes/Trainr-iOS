@@ -685,6 +685,8 @@ nonisolated enum L10n {
     static func restChangeDescription(_ p1: String) -> String {
         String.localizedStringWithFormat(String(localized: "rest_change_description"), p1)
     }
+    static var restChannelDescription: String { String(localized: "rest_channel_description") }
+    static var restChannelName: String { String(localized: "rest_channel_name") }
     static func restMinutesFormat(_ p1: Int) -> String {
         String.localizedStringWithFormat(String(localized: "rest_minutes_format"), p1)
     }
@@ -693,6 +695,8 @@ nonisolated enum L10n {
     }
     static var restOff: String { String(localized: "rest_off") }
     static var restOver: String { String(localized: "rest_over") }
+    static var restOverBody: String { String(localized: "rest_over_body") }
+    static var restOverTitle: String { String(localized: "rest_over_title") }
     static func restRemaining(_ p1: String) -> String {
         String.localizedStringWithFormat(String(localized: "rest_remaining"), p1)
     }
@@ -736,6 +740,12 @@ nonisolated enum L10n {
     static var seeExactChanges: String { String(localized: "see_exact_changes") }
     static var selectDaysPlaceholder: String { String(localized: "select_days_placeholder") }
     static var sessionDuration: String { String(localized: "session_duration") }
+    static func sessionTimeDescription(_ p1: String) -> String {
+        String.localizedStringWithFormat(String(localized: "session_time_description"), p1)
+    }
+    static func sessionTookDescription(_ p1: String) -> String {
+        String.localizedStringWithFormat(String(localized: "session_took_description"), p1)
+    }
     static func sessionsFallShortMessage(_ p1: Int) -> String {
         String.localizedStringWithFormat(String(localized: "sessions_fall_short_message"), p1)
     }

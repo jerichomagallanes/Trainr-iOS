@@ -191,6 +191,7 @@ class TrainingStore {
         record.exerciseCount = day.exerciseCount
         record.equipment = day.equipment
         record.completedAt = day.completedAt
+        record.startedAt = day.startedAt
         try context.save()
     }
 

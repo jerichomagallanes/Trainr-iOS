@@ -236,6 +236,7 @@ final class NextWeekModel {
             fresh.id = UUID()
             fresh.status = .notStarted
             fresh.completedAt = nil
+            fresh.startedAt = nil
             // A substitute and an omission were today's answer to today, and
             // next week is not today.
             fresh.exercises = day.exercises.filter { $0.addedBy == nil }.map { exercise in

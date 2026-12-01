@@ -51,6 +51,10 @@ nonisolated struct WorkoutDay: Identifiable, Equatable, Sendable {
     var equipment: [String] = []
     var exercises: [WorkoutExercise] = []
     var completedAt: Date?
+    // When the first thing was done on the day: with completedAt, how long the
+    // session took. Nil until something is done, and again once everything
+    // done has been taken back.
+    var startedAt: Date?
 
     var hasPerformedWork: Bool { exercises.contains(where: \.wasPerformed) }
 

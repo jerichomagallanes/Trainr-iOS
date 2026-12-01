@@ -30,13 +30,16 @@ nonisolated struct RoutineUi: Equatable, Sendable {
     }
 
     // The timer measured one span of time, so it may fill the one set that span
-    // was: never a second set, never a rep or a weight, and it ticks nothing.
-    func loggingMeasuredSeconds(_ seconds: Int, at position: Int) -> RoutineUi {
+    // was: never another set, never a rep or a weight, and it ticks nothing. A
+    // set held or ticked in the meantime keeps what it was given.
+    func loggingMeasuredSeconds(
+        _ seconds: Int, onSet setNumber: Int, at position: Int
+    ) -> RoutineUi {
         mapping(position) { exercise in
-            guard let measured = exercise.measuredSet else { return exercise }
+            guard exercise.measure == .duration else { return exercise }
             var logged = exercise
             logged.sets = exercise.sets.map { set in
-                guard set.setNumber == measured.setNumber else { return set }
+                guard set.setNumber == setNumber, set.isStillToHold else { return set }
                 var filled = set
                 filled.actualSeconds = seconds
                 filled.actualOrigin = .measured

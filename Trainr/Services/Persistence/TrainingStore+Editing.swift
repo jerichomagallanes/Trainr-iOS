@@ -31,6 +31,7 @@ extension TrainingStore {
                 record.exerciseCount = day.exerciseCount
                 record.equipment = day.equipment
                 record.completedAt = day.completedAt
+                record.startedAt = day.startedAt
 
                 let kept = Set(day.exercises.map(\.id))
                 for stale in record.exercises where !kept.contains(stale.id) {
@@ -146,6 +147,16 @@ extension TrainingStore {
             .sorted { ($0.value, $1.key) > ($1.value, $0.key) }
             .prefix(limit)
             .map(\.key)
+    }
+
+    // MARK: - The session clock
+
+    // Only the moment the session began: nothing else about the day is this
+    // write's to decide.
+    func setSessionStart(_ startedAt: Date?, dayID: UUID) throws {
+        guard let record = try dayRecord(id: dayID) else { return }
+        record.startedAt = startedAt
+        try context.save()
     }
 
     // MARK: - The client's own movements

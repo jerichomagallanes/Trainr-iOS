@@ -159,6 +159,7 @@ final class WorkoutDayRecord {
     var exerciseCount: Int
     var equipment: [String]
     var completedAt: Date?
+    var startedAt: Date?
     var plan: WeeklyPlanRecord?
 
     @Relationship(deleteRule: .cascade, inverse: \WorkoutExerciseRecord.day)
@@ -179,6 +180,7 @@ final class WorkoutDayRecord {
         exerciseCount = day.exerciseCount
         equipment = day.equipment
         completedAt = day.completedAt
+        startedAt = day.startedAt
     }
 
     // A substitute is inserted at the position of the exercise it stands in for,
@@ -197,7 +199,8 @@ final class WorkoutDayRecord {
                 (lhs.position, lhs.addedBy == nil ? 0 : 1, lhs.id.uuidString)
                     < (rhs.position, rhs.addedBy == nil ? 0 : 1, rhs.id.uuidString)
             }.map(\.exercise),
-            completedAt: completedAt
+            completedAt: completedAt,
+            startedAt: startedAt
         )
     }
 }

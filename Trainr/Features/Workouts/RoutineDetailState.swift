@@ -8,6 +8,9 @@ nonisolated struct RoutineDetailState: Equatable, Sendable {
     // The pause after a ticked set. Its own state because it is its own thing:
     // nobody starts it, and it never writes anything.
     var rest: RestTimerUi?
+    // How long the session has taken so far, or took. Nil before anything is
+    // done, and on a record of a day nobody finished.
+    var session: SessionClockUi?
     // One tutorial open at a time: a player exists for as long as its section
     // is open, not only while playing.
     var expandedVideo: ExpandedTutorialUi?

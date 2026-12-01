@@ -161,15 +161,35 @@ struct RestBetweenSetsTests {
         model.screenWentAway()
     }
 
-    @Test("Starting a movement's own countdown ends the rest")
+    @Test("Starting a hold's own countdown ends the rest")
     func theExerciseTimerEndsTheRest() throws {
-        let model = try loaded([rows, squats])
+        let plank = WorkoutExercise(
+            exerciseKey: "plank", name: "plank", measure: .duration,
+            sets: [ExerciseSet(setNumber: 1, targetSeconds: 45)],
+            durationMinutes: 2, restTime: 30
+        )
+        let model = try loaded([rows, plank])
 
         tick(model, 1, set: 1)
         model.startTimer(for: model.state.routine.exercises[1])
 
         #expect(model.state.rest == nil)
+        #expect(model.state.timer?.totalSeconds == 45)
         model.stopTimer()
+    }
+
+    // One clock for one job: with the rest counting the pause, a countdown on
+    // a movement counted in reps has nothing left to time.
+    @Test("A movement counted in reps keeps its rest when asked for a countdown")
+    func repsKeepTheirRest() throws {
+        let model = try loaded([rows, squats])
+
+        tick(model, 1, set: 1)
+        model.startTimer(for: model.state.routine.exercises[1])
+
+        #expect(model.state.timer == nil)
+        #expect(model.state.rest?.remainingSeconds == 90)
+        model.screenWentAway()
     }
 
     // A rest that ran out while the screen was away is simply over: nobody is

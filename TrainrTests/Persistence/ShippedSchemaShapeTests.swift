@@ -64,6 +64,11 @@ struct ShippedSchemaShapeTests {
                 "setCount:Optional<Int>?,videoTutorialURL",
                 with: "setCount:Optional<Int>?,supersetGroup:Optional<Int>?,videoTutorialURL"
             )
+            // And when a session began, for the clock that says how long it took.
+            .replacing(
+                "id:UUID!,status:String,title:String,adjustments->",
+                with: "id:UUID!,startedAt:Optional<Date>?,status:String,title:String,adjustments->"
+            )
             .replacing(
                 "\nExerciseSetRecord{",
                 with: "\nCustomExerciseRecord{createdAt:Date,equipment:String,exerciseKey:String!,"

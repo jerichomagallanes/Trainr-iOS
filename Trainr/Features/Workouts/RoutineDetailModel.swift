@@ -28,7 +28,7 @@ final class RoutineDetailModel {
     @ObservationIgnored var onRestFinished: (() -> Void)?
 
     private var ticker: Task<Void, Never>?
-    private let restClock = RestClock()
+    private let restClock: RestClock
     // Nil when the routine came from no stored day, so nothing persists rows
     // that do not exist.
     private var storedDay: WorkoutDay?
@@ -41,6 +41,7 @@ final class RoutineDetailModel {
         self.requestedDayNumber = dayNumber
         self.requestedWeekNumber = weekNumber.flatMap { $0 > 0 ? $0 : nil }
         self.wallClock = wallClock
+        self.restClock = RestClock(alerts: dependencies.restAlerts)
         state.dayNumber = dayNumber
         restClock.onChange = { [weak self] in self?.state.rest = $0 }
         restClock.onFinished = { [weak self] in self?.onRestFinished?() }
@@ -92,6 +93,7 @@ final class RoutineDetailModel {
         let weekStart = week.weekStartDate()
         state.date = WorkoutWeek.date(of: day.dayNumber, startingFrom: weekStart)
         state.isReadOnly = WorkoutWeek.hasEnded(weekStartingAt: weekStart, now: wallClock.now())
+        refreshSession()
         // "Day 2", not day 3: the design counts workout days, not weekdays.
         state.dayNumber = index + 1
         state.weekNumber = week.weekNumber
@@ -182,7 +184,12 @@ final class RoutineDetailModel {
         let nowCompleted = routine.exercises.contains { $0.position == position && $0.isCompleted }
 
         state.routine = routine
-        if nowCompleted { clearTimer(at: position) }
+        if nowCompleted {
+            clearTimer(at: position)
+            beginSession()
+        } else {
+            endSessionIfNothingIsDone()
+        }
         persistExercise(at: position, completed: nowCompleted)
     }
 
@@ -194,12 +201,16 @@ final class RoutineDetailModel {
         state.routine = state.routine.updating(set, at: position)
         reconcileCompletion(at: position, was: was)
         if set.isCompleted, wasTicked == false {
+            // Ticking the set being held is the end of the hold.
+            clearTimer(at: position, holding: set.setNumber)
+            beginSession()
             follow(
                 state.routine.afterTicking(set.setNumber, at: position),
                 setNumber: set.setNumber, at: position
             )
         } else if !set.isCompleted, wasTicked == true {
             restClock.takeBack(exerciseID: exerciseID(at: position), setNumber: set.setNumber)
+            endSessionIfNothingIsDone()
         }
 
         // The state holds the origin-stamped copy; the row handed in knows only
@@ -247,6 +258,7 @@ final class RoutineDetailModel {
         guard !state.isReadOnly else { return }
         cancelTick()
         restClock.cancel()
+        beginSession()
         state.routine = state.routine.completingAll()
         state.timer = nil
         persistEveryExercise(completed: true)
@@ -257,7 +269,7 @@ final class RoutineDetailModel {
         // Stamped now rather than from the day: completedAt is kept from the
         // first time the day closed, which can be well before this finish.
         let outcome = SessionOutcome(
-            dayID: day.id, finishKind: .full, finishedAt: Date(),
+            dayID: day.id, finishKind: .full, finishedAt: wallClock.now(),
             performedSetCount: planned, plannedSetCount: planned
         )
         if saved(outcome) { state.outcome = outcome }
@@ -288,7 +300,7 @@ final class RoutineDetailModel {
         state.timer = nil
         guard let day = storedDay else { return }
 
-        let now = Date()
+        let now = wallClock.now()
         var finished = day
         finished.status = .completed
         finished.completedAt = day.completedAt ?? now
@@ -314,6 +326,7 @@ final class RoutineDetailModel {
         }
 
         storedDay = finished
+        refreshSession()
         state.outcome = outcome
         state.isConfirmingFinishEarly = false
         state.saveFailed = false
@@ -346,6 +359,8 @@ final class RoutineDetailModel {
         restClock.cancel()
         state.routine = state.routine.clearingProgress()
         state.timer = nil
+        // Starting over is not having started: the session clock goes with the ticks.
+        storedDay?.startedAt = nil
         persistEveryExercise(completed: false)
         guard let day = storedDay,
               dependencies.adjustments.withdrawUndoneSubstitutes(dayID: day.id) > 0
@@ -390,19 +405,22 @@ final class RoutineDetailModel {
 
     // MARK: - Timer
 
+    // A countdown times one hold: the next set of a movement measured in time,
+    // for as long as that set asks. A movement counted in reps has nothing to
+    // time. The pause between its sets is the rest's to count, and a second
+    // clock running over the same minutes would only be one more thing to read.
     func startTimer(for exercise: ExerciseUi) {
-        guard !state.isReadOnly else { return }
+        guard !state.isReadOnly, let hold = exercise.measuredSet,
+              let seconds = hold.targetSeconds
+        else { return }
         cancelTick()
         // Starting a movement's own countdown is starting the movement, and
         // the rest before it is over.
         restClock.cancel()
-        // A held set is timed by its own span: the minutes on the card are the
-        // whole block rounded up, and the countdown's length is what gets logged.
-        let countdown = exercise.measuredSet?.targetSeconds
-            ?? (exercise.minutes * Constants.Workout.secondsPerMinute)
+        beginSession()
         state.timer = .running(
             position: exercise.position, exerciseID: exercise.exerciseID,
-            totalSeconds: countdown, from: Date()
+            setNumber: hold.setNumber, totalSeconds: seconds, from: Date()
         )
         startTicking()
     }
@@ -422,6 +440,7 @@ final class RoutineDetailModel {
     func stopTimer() {
         cancelTick()
         state.timer = nil
+        endSessionIfNothingIsDone()
     }
 
     func resetTimer() {
@@ -456,7 +475,7 @@ final class RoutineDetailModel {
     // measured, on a set that is itself a span of time.
     private func finish(_ timer: ExerciseTimerUi) {
         state.routine = state.routine.loggingMeasuredSeconds(
-            timer.totalSeconds, at: timer.position
+            timer.totalSeconds, onSet: timer.setNumber, at: timer.position
         )
         var ended = timer
         ended.finish()
@@ -468,36 +487,6 @@ final class RoutineDetailModel {
     private func cancelTick() {
         ticker?.cancel()
         ticker = nil
-    }
-
-    // The timer outlives a reload, but only on its own exercise: an adjustment
-    // can leave a different movement where it was started, and a hold must
-    // never be logged against a set nobody did.
-    private func dropTimerIfReplaced() {
-        guard let timer = state.timer,
-              state.routine.exercises.first(where: { $0.position == timer.position })?
-                .exerciseID != timer.exerciseID
-        else { return }
-        cancelTick()
-        state.timer = nil
-    }
-
-    // A tutorial outlives a reload on the same terms as the timer: only on its
-    // own exercise. Undo does not say what the person wanted to watch, so a
-    // player left over a replaced movement is closed rather than swapped.
-    private func dropTutorialsIfReplaced() {
-        let exercises = state.routine.exercises
-        if state.expandedVideo?.stillBelongs(among: exercises) == false { state.expandedVideo = nil }
-        if state.expandedHowTo?.stillBelongs(among: exercises) == false { state.expandedHowTo = nil }
-    }
-
-    // A completed exercise draws no timer, and a control that is gone must not
-    // leave the countdown it drove running. Dropping it logs nothing: only
-    // finish(_:) leaves the span it measured.
-    private func clearTimer(at position: Int) {
-        guard state.timer?.position == position else { return }
-        cancelTick()
-        state.timer = nil
     }
 
     // The model outlives the view, held as @State until SwiftUI drops the
@@ -540,6 +529,41 @@ final class RoutineDetailModel {
 // MARK: - Persistence
 
 private extension RoutineDetailModel {
+
+    // The timer outlives a reload, but only on its own exercise: an adjustment
+    // can leave a different movement where it was started, and a hold must
+    // never be logged against a set nobody did.
+    func dropTimerIfReplaced() {
+        guard let timer = state.timer,
+              state.routine.exercises.first(where: { $0.position == timer.position })?
+                .exerciseID != timer.exerciseID
+        else { return }
+        cancelTick()
+        state.timer = nil
+    }
+
+    // A tutorial outlives a reload on the same terms as the timer: only on its
+    // own exercise. Undo does not say what the person wanted to watch, so a
+    // player left over a replaced movement is closed rather than swapped.
+    func dropTutorialsIfReplaced() {
+        let exercises = state.routine.exercises
+        if state.expandedVideo?.stillBelongs(among: exercises) == false { state.expandedVideo = nil }
+        if state.expandedHowTo?.stillBelongs(among: exercises) == false { state.expandedHowTo = nil }
+    }
+
+    // A completed exercise draws no timer, and a control that is gone must not
+    // leave the countdown it drove running. Dropping it logs nothing: only
+    // finish(_:) leaves the span it measured.
+    //
+    // With a set named, only the countdown of that set goes: a hold under way
+    // is not ended by ticking a set done before it.
+    func clearTimer(at position: Int, holding setNumber: Int? = nil) {
+        guard let timer = state.timer, timer.position == position,
+              setNumber == nil || timer.setNumber == setNumber
+        else { return }
+        cancelTick()
+        state.timer = nil
+    }
 
     func exerciseID(at position: Int) -> UUID? {
         state.routine.exercises.first { $0.position == position }?.exerciseID
@@ -651,8 +675,55 @@ private extension RoutineDetailModel {
         let status = WorkoutStatus.derived(performed: visible.count(where: \.isCompleted), of: visible.count)
 
         day.status = status
-        day.completedAt = status == .completed ? (day.completedAt ?? Date()) : nil
+        day.completedAt = status == .completed ? (day.completedAt ?? wallClock.now()) : nil
         storedDay = day
         dependencies.attempt("updateDay", { try dependencies.store.updateDay(day) })
+        refreshSession()
+    }
+
+    // MARK: - The session clock
+
+    // The clock starts with the first thing done and is not restarted by the
+    // second. A start left standing from long ago is the exception: that
+    // session is over, and what is done now begins another.
+    func beginSession() {
+        guard var day = storedDay else { return }
+        let now = wallClock.now()
+        if let standing = day.startedAt,
+           (0..<SessionClockUi.staleAfter).contains(now.timeIntervalSince(standing)) {
+            return
+        }
+        day.startedAt = now
+        storedDay = day
+        dependencies.attempt("setSessionStart", {
+            try dependencies.store.setSessionStart(now, dayID: day.id)
+        })
+        refreshSession()
+    }
+
+    // Taking back the only thing done is not having started.
+    func endSessionIfNothingIsDone() {
+        guard var day = storedDay, day.startedAt != nil, state.timer == nil else { return }
+        let somethingIsDone = state.routine.exercises.contains { exercise in
+            exercise.isCompleted || exercise.sets.contains(where: \.isCompleted)
+        }
+        guard !somethingIsDone else { return }
+        day.startedAt = nil
+        storedDay = day
+        dependencies.attempt("setSessionStart", {
+            try dependencies.store.setSessionStart(nil, dayID: day.id)
+        })
+        refreshSession()
+    }
+
+    // A record keeps the time it took. Only a day still open is being timed.
+    func refreshSession() {
+        guard let day = storedDay, let startedAt = day.startedAt,
+              day.completedAt != nil || !state.isReadOnly
+        else {
+            state.session = nil
+            return
+        }
+        state.session = SessionClockUi(startedAt: startedAt, endedAt: day.completedAt)
     }
 }

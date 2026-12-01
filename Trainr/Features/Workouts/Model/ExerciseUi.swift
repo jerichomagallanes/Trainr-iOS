@@ -37,14 +37,20 @@ nonisolated struct ExerciseUi: Identifiable, Equatable, Sendable {
         measure == .weightAndReps && previousSets.isEmpty && sets.contains { $0.targetWeightKg != nil }
     }
 
-    // The one set a countdown may fill: a single span of time, neither held
-    // already nor ticked.
+    // The set a countdown times: the next span of time still to be held, when
+    // it says how long. A movement counted in reps has none, and the time
+    // between its sets is the rest's to count.
     var measuredSet: ExerciseSet? {
-        guard measure == .duration, sets.count == 1, let only = sets.first,
-              only.actualSeconds == nil, !only.isCompleted
+        guard measure == .duration, let next = sets.first(where: \.isStillToHold),
+              (next.targetSeconds ?? 0) > 0
         else { return nil }
-        return only
+        return next
     }
+}
+
+nonisolated extension ExerciseSet {
+    // Neither held nor ticked, and still in today's session.
+    var isStillToHold: Bool { actualSeconds == nil && !isCompleted && omittedBy == nil }
 }
 
 // A countdown that knows when it ends rather than counting ticks: a late tick,
@@ -54,6 +60,9 @@ nonisolated struct ExerciseTimerUi: Equatable, Sendable {
     // The row the countdown was started on: a reload may leave a different
     // movement at that position, and the hold must not follow it there.
     var exerciseID: UUID?
+    // The set being held. What the countdown measured is that set's and no
+    // other's, whichever set is next by the time it runs out.
+    var setNumber: Int
     var remainingSeconds: Int
     var isRunning: Bool
     var totalSeconds: Int
@@ -64,11 +73,12 @@ nonisolated struct ExerciseTimerUi: Equatable, Sendable {
     var isFinished = false
 
     init(
-        position: Int, exerciseID: UUID? = nil, remainingSeconds: Int, isRunning: Bool,
-        totalSeconds: Int? = nil, endsAt: Date? = nil, isFinished: Bool = false
+        position: Int, exerciseID: UUID? = nil, setNumber: Int = 0, remainingSeconds: Int,
+        isRunning: Bool, totalSeconds: Int? = nil, endsAt: Date? = nil, isFinished: Bool = false
     ) {
         self.position = position
         self.exerciseID = exerciseID
+        self.setNumber = setNumber
         self.remainingSeconds = remainingSeconds
         self.isRunning = isRunning
         self.totalSeconds = totalSeconds ?? remainingSeconds
@@ -77,11 +87,12 @@ nonisolated struct ExerciseTimerUi: Equatable, Sendable {
     }
 
     static func running(
-        position: Int, exerciseID: UUID? = nil, totalSeconds: Int, from now: Date
+        position: Int, exerciseID: UUID? = nil, setNumber: Int = 0, totalSeconds: Int,
+        from now: Date
     ) -> ExerciseTimerUi {
         ExerciseTimerUi(
-            position: position, exerciseID: exerciseID, remainingSeconds: totalSeconds,
-            isRunning: true, totalSeconds: totalSeconds,
+            position: position, exerciseID: exerciseID, setNumber: setNumber,
+            remainingSeconds: totalSeconds, isRunning: true, totalSeconds: totalSeconds,
             endsAt: now.addingTimeInterval(TimeInterval(totalSeconds))
         )
     }

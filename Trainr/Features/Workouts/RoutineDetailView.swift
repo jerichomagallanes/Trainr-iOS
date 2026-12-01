@@ -106,7 +106,9 @@ struct RoutineDetailView: View {
 
     private var routineScreen: some View {
         VStack(spacing: 0) {
-            TopBar(onBack: onBack)
+            TopBar(onBack: onBack) {
+                if let session = state.session { SessionClock(session: session) }
+            }
             if state.isLoaded {
                 content
             } else {
@@ -334,10 +336,13 @@ struct RoutineDetailView: View {
                     onDeleteSet: { model.deleteSet(numbered: $0.setNumber, at: exercise.position) },
                     isReadOnly: state.isReadOnly,
                     extras: {
-                        if !exercise.isCompleted && !state.isReadOnly {
+                        // Only where there is a hold to time. A countdown
+                        // already on the card stays until it is dismissed.
+                        let countdown = state.timer?.position == exercise.position ? state.timer : nil
+                        let hasAHoldToTime = countdown != nil || exercise.measuredSet != nil
+                        if !exercise.isCompleted && !state.isReadOnly && hasAHoldToTime {
                             ExerciseTimer(
-                                timer: state.timer?.position == exercise.position
-                                    ? state.timer : nil,
+                                timer: countdown,
                                 onStart: { model.startTimer(for: exercise) },
                                 onPause: model.pauseTimer,
                                 onResume: model.resumeTimer,

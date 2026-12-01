@@ -5,6 +5,7 @@ import SwiftUI
 struct AppRootView: View {
     @State private var dependencies: AppDependencies?
     @State private var hasOpened = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
@@ -17,6 +18,10 @@ struct AppRootView: View {
             }
         }
         .onAppear { if !hasOpened { open() } }
+        // Whatever the lock screen said has been seen once the app is in front.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { dependencies?.restAlerts.seen() }
+        }
     }
 
     private func open() {

@@ -33,12 +33,14 @@ final class RoutineDetailScreenTests: XCTestCase {
         XCTAssertTrue(app.text(containing: "Equipment:").exists)
     }
 
+    // Every movement here is counted in reps. The pause between their sets is
+    // the rest's to count, so none of them offers a second clock.
     @MainActor
-    func testListsEveryExerciseAndOffersEachATimer() {
+    func testListsEveryExerciseAndOffersNoTimerOnOnesCountedInReps() {
         openUnstartedDay()
 
         XCTAssertEqual(app.ticks("Exercise complete", done: false).count, 4)
-        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "Start timer")).count, 4)
+        XCTAssertFalse(app.buttons["Start timer"].exists)
     }
 
     @MainActor
@@ -47,59 +49,6 @@ final class RoutineDetailScreenTests: XCTestCase {
 
         XCTAssertFalse(app.buttons["Start timer"].exists)
         XCTAssertTrue(app.ticks("Exercise complete", done: true).firstMatch.exists)
-    }
-
-    @MainActor
-    func testTickingAnExerciseMarksItAndTakesItsTimerAway() {
-        openUnstartedDay()
-        let timers = app.buttons.matching(NSPredicate(format: "label == %@", "Start timer"))
-        let before = timers.count
-
-        app.ticks("Exercise complete", done: false).firstMatch.tap()
-
-        XCTAssertTrue(
-            app.ticks("Exercise complete", done: true).firstMatch.waitForExistence(timeout: 3))
-        XCTAssertEqual(timers.count, before - 1)
-    }
-
-    @MainActor
-    func testATimerCountsDownAndOffersPauseResetAndStop() {
-        openUnstartedDay()
-        app.buttons["Start timer"].firstMatch.tap()
-
-        XCTAssertTrue(app.staticTexts["Exercise in progress…"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.buttons["Pause"].exists)
-        XCTAssertTrue(app.buttons["Reset"].exists)
-        XCTAssertTrue(app.buttons["Stop"].exists)
-
-        app.buttons["Pause"].tap()
-        XCTAssertTrue(app.staticTexts["Timer paused"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.buttons["Resume"].exists)
-
-        app.buttons["Stop"].tap()
-        XCTAssertTrue(app.buttons["Start timer"].firstMatch.waitForExistence(timeout: 3))
-        XCTAssertFalse(app.staticTexts["Timer paused"].exists)
-    }
-
-    @MainActor
-    func testATimerCanBeResetWithoutBeingAbandoned() {
-        openUnstartedDay()
-        XCTAssertFalse(app.buttons["Reset"].exists)
-        app.buttons["Start timer"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Exercise in progress…"].waitForExistence(timeout: 3))
-
-        let clock = app.staticTexts.matching(
-            NSPredicate(format: "label MATCHES %@", "^Time left: [0-9]+:[0-9]{2}$")
-        ).firstMatch
-        let top = clock.label
-        Thread.sleep(forTimeInterval: 2.2)
-        XCTAssertNotEqual(clock.label, top)
-
-        app.buttons["Reset"].tap()
-
-        XCTAssertTrue(app.staticTexts["Timer paused"].waitForExistence(timeout: 3))
-        XCTAssertTrue(clock.label.hasSuffix(":00"))
-        XCTAssertTrue(app.buttons["Resume"].exists)
     }
 
     @MainActor

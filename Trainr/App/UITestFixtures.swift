@@ -216,13 +216,15 @@ enum UITestFixtures {
                     exercises: [
                         WorkoutExercise(
                             exerciseKey: "plank", name: "Plank", measure: .duration,
-                            sets: [ExerciseSet(setNumber: 1)],
+                            sets: [ExerciseSet(setNumber: 1, targetSeconds: 5)],
                             durationMinutes: 1
                         ),
                         WorkoutExercise(
                             exerciseKey: "bicep_curl", name: "Bicep Curls", measure: .reps,
                             sets: [ExerciseSet(setNumber: 1, targetReps: 10)],
-                            durationMinutes: 1
+                            durationMinutes: 1,
+                            // Long enough to leave the app in, short enough to wait out.
+                            restTime: 20
                         )
                     ]
                 )

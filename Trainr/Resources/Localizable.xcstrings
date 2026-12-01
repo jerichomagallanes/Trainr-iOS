@@ -6474,6 +6474,28 @@
         }
       }
     },
+    "rest_channel_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tells you when a rest between sets is over."
+          }
+        }
+      }
+    },
+    "rest_channel_name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rest timer"
+          }
+        }
+      }
+    },
     "rest_minutes_format": {
       "extractionState": "manual",
       "localizations": {
@@ -6514,6 +6536,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rest is over."
+          }
+        }
+      }
+    },
+    "rest_over_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time for your next set."
+          }
+        }
+      }
+    },
+    "rest_over_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rest is over"
           }
         }
       }
@@ -6901,6 +6945,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Session Duration"
+          }
+        }
+      }
+    },
+    "session_time_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Workout time: %1$@"
+          }
+        }
+      }
+    },
+    "session_took_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Workout took %1$@"
           }
         }
       }

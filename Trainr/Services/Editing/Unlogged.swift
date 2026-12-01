@@ -11,6 +11,7 @@ nonisolated extension WorkoutDay {
         copy.id = UUID()
         copy.status = .notStarted
         copy.completedAt = nil
+        copy.startedAt = nil
         // A substitute was for the day it was swapped in on, and the movement
         // it stood in for is still in the plan.
         copy.exercises = exercises.filter { $0.addedBy == nil }.map { $0.unlogged() }

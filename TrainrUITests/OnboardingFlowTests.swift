@@ -127,7 +127,6 @@ final class OnboardingFlowTests: XCTestCase {
             "the routine never opened from the plan"
         )
         XCTAssertTrue(app.buttons["Add set"].firstMatch.exists)
-        XCTAssertTrue(app.buttons["Start timer"].firstMatch.exists)
         XCTAssertTrue(app.staticTexts["Equipment: Dumbbell"].exists)
 
         let slider = app.buttons["SLIDE TO LOG THE WHOLE SESSION"]
