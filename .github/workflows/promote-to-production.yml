@@ -73,9 +73,14 @@ jobs:
       # The runner images ship a fastlane of their own. Pinning means an upstream
       # release cannot change what an upload does between two runs, and the
       # read-back catches the case where the gem installs somewhere that is not
-      # what `fastlane` on PATH resolves to.
+      # what `fastlane` on PATH resolves to. That launcher runs the newest
+      # version installed, so the image's copy is removed before the pin goes
+      # in: installed beside a newer one, the pin would never run.
       - name: Install fastlane
         run: |
+          if gem list --installed fastlane > /dev/null; then
+            sudo gem uninstall fastlane --all --executables --ignore-dependencies
+          fi
           sudo gem install --no-document fastlane -v 2.241.2
           installed=$(fastlane --version | sed -n 's/^fastlane \([0-9][0-9.]*\)$/\1/p' | tail -1)
           [ "$installed" = "2.241.2" ] || {
