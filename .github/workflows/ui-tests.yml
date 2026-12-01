@@ -76,11 +76,11 @@ jobs:
           - shard: 1
             classes: OnboardingScreenTests ExerciseSetTableScreenTests ProScreenTests GeneratingScreenTests PaywallScreenTests
           - shard: 2
-            classes: RoutineDetailScreenTests PaywallGateTests CompletionScreenTests SplashAndOrientationTests TutorialFollowsItsExerciseTests BuildYourOwnWeekTests
+            classes: RoutineDetailScreenTests PaywallGateTests CompletionScreenTests SplashAndOrientationTests TutorialFollowsItsExerciseTests
           - shard: 3
             classes: StaysWhereYouLeftItTests OnboardingFlowTests TimerFinishScreenTests WorkoutSetupScreenTests WeeklyProgressScreenTests PlanAfterEmptyingTests ExerciseCountdownScreenTests SessionClockScreenTests OwnExerciseEditingTests
           - shard: 4
-            classes: AdjustContextScreenTests WeeklyPlanScreenTests BMISourcesScreenTests KeepsWhatYouTypedTests TrainrUITests UnstuckJourneyTests TimerAlertScreenTests
+            classes: AdjustContextScreenTests WeeklyPlanScreenTests BMISourcesScreenTests KeepsWhatYouTypedTests TrainrUITests UnstuckJourneyTests TimerAlertScreenTests BuildYourOwnWeekTests
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
