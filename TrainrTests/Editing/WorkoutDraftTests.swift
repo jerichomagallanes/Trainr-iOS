@@ -234,4 +234,80 @@ struct WorkoutDraftTests {
     func notWithItself() {
         #expect(draft.pairing(plank.id, with: plank.id) == draft)
     }
+
+    // MARK: - One of the client's own, changed from its page
+
+    private func sandbag(
+        named name: String = "Sandbag toss", measure: ExerciseMeasure = .reps
+    ) -> CatalogExercise {
+        OwnExercises.entry(key: "own_sandbag", name: name, equipment: .other, primary: .glutes, measure: measure)
+    }
+
+    private func withSandbag(sets: Int = 4) -> WorkoutDraft {
+        WorkoutDraft(dayNumber: 1).adding([
+            WorkoutExercise(
+                exerciseKey: "own_sandbag", name: "Sandbag toss", measure: .reps,
+                sets: (1...sets).map { ExerciseSet(setNumber: $0, targetReps: 10) },
+                restTime: 75
+            )
+        ])
+    }
+
+    @Test("A rename reaches every place the movement stands")
+    func aRenameReachesIt() throws {
+        let draft = withSandbag()
+
+        let after = draft.refreshed(from: sandbag(named: "Sandbag throw")) { _ in
+            Issue.record("not rebuilt")
+            return nil
+        }
+
+        let exercise = try #require(after.exercises.first).exercise
+        #expect(exercise.name == "Sandbag throw")
+        #expect(exercise.sets == draft.exercises.first?.exercise.sets)
+    }
+
+    // Counted another way, its sets are made again for the new answer. It
+    // keeps its place, its identity, its superset and the rest it was given.
+    @Test("Counted another way, its sets are made again in its place")
+    func countedAnotherWayItIsMadeAgain() throws {
+        var draft = withSandbag()
+        draft.exercises[0].exercise.supersetGroup = 3
+        draft.exercises[0].repsWereTyped = true
+        let before = try #require(draft.exercises.first)
+
+        let after = draft.refreshed(from: sandbag(measure: .duration)) { old in
+            WorkoutExercise(
+                exerciseKey: "own_sandbag", name: "Sandbag toss", measure: .duration,
+                sets: (1...old.sets.count).map { ExerciseSet(setNumber: $0, targetSeconds: 30) },
+                restTime: 60
+            )
+        }
+
+        let exercise = try #require(after.exercises.first)
+        #expect(exercise.id == before.id)
+        #expect(exercise.exercise.measure == .duration)
+        #expect(exercise.exercise.sets.map(\.targetSeconds) == [30, 30, 30, 30])
+        #expect(exercise.exercise.supersetGroup == 3)
+        #expect(exercise.exercise.restTime == 75)
+        #expect(!exercise.repsWereTyped)
+    }
+
+    // A set already logged is a record of something that happened, in the
+    // shape it happened in.
+    @Test("A movement with a logged set keeps its sets when counted another way")
+    func aLoggedOneKeepsItsSets() throws {
+        var draft = withSandbag()
+        draft.exercises[0].exercise.sets[0].isCompleted = true
+
+        let after = draft.refreshed(from: sandbag(named: "Sandbag throw", measure: .duration)) { _ in
+            Issue.record("a logged movement is never rebuilt")
+            return nil
+        }
+
+        let exercise = try #require(after.exercises.first).exercise
+        #expect(exercise.name == "Sandbag throw")
+        #expect(exercise.measure == .reps)
+        #expect(exercise.sets == draft.exercises[0].exercise.sets)
+    }
 }

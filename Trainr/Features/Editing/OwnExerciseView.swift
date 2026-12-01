@@ -6,7 +6,10 @@ struct OwnExerciseScreen: View {
     @Environment(AppDependencies.self) private var dependencies
 
     let name: String
-    var onCreated: (String) -> Void = { _ in }
+    // The key of one of theirs to change, rather than a new one to make.
+    var editing: String?
+    // The key of the movement that was made, or changed.
+    var onSaved: (String) -> Void = { _ in }
     var onBack: () -> Void = {}
 
     @State private var model: OwnExerciseModel?
@@ -20,7 +23,7 @@ struct OwnExerciseScreen: View {
                     onEquipment: model.equipment,
                     onMuscle: model.muscle,
                     onMeasure: model.measure,
-                    onSave: { if let key = model.save() { onCreated(key) } },
+                    onSave: { if let key = model.save() { onSaved(key) } },
                     onBack: onBack
                 )
             } else {
@@ -29,7 +32,9 @@ struct OwnExerciseScreen: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
-            if model == nil { model = OwnExerciseModel(dependencies: dependencies, name: name) }
+            if model == nil {
+                model = OwnExerciseModel(dependencies: dependencies, name: name, editing: editing)
+            }
         }
     }
 }
@@ -51,7 +56,10 @@ struct OwnExerciseView: View {
 
     var body: some View {
         ScreenScaffold(onBack: onBack) {
-            PrimaryButton(title: L10n.ownCreate, isEnabled: state.canBeSaved, action: onSave)
+            PrimaryButton(
+                title: state.isEditing ? L10n.ownSave : L10n.ownCreate,
+                isEnabled: state.canBeSaved, action: onSave
+            )
         } content: {
             ScreenContent { questions }
         }
@@ -61,7 +69,7 @@ struct OwnExerciseView: View {
     @ViewBuilder
     private var questions: some View {
         VStack(alignment: .leading, spacing: Spacing.medium) {
-            Text(L10n.ownTitleNew)
+            Text(state.isEditing ? L10n.ownTitleEdit : L10n.ownTitleNew)
                 .font(.screenTitle)
                 .foregroundStyle(Color.onSurface)
                 .accessibilityAddTraits(.isHeader)
@@ -119,6 +127,17 @@ struct OwnExerciseView: View {
                     ) {
                         onMeasure(measure)
                     }
+                    // An answer that cannot be changed. The chosen one keeps
+                    // its look, so it still says what was chosen.
+                    .disabled(state.measureIsLocked)
+                    .opacity(state.measureIsLocked && measure != form.measure ? 0.45 : 1)
+                }
+                // A workout has it, so the sets already written, and anything
+                // logged, are in this shape.
+                if state.measureIsLocked {
+                    Text(L10n.ownMeasureLocked)
+                        .font(.body14)
+                        .foregroundStyle(Color.onSurfaceMuted)
                 }
             }
         }

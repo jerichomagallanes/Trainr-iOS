@@ -78,7 +78,7 @@ jobs:
           - shard: 2
             classes: RoutineDetailScreenTests PaywallGateTests CompletionScreenTests SplashAndOrientationTests TutorialFollowsItsExerciseTests BuildYourOwnWeekTests
           - shard: 3
-            classes: StaysWhereYouLeftItTests OnboardingFlowTests TimerFinishScreenTests WorkoutSetupScreenTests WeeklyProgressScreenTests PlanAfterEmptyingTests ExerciseCountdownScreenTests SessionClockScreenTests
+            classes: StaysWhereYouLeftItTests OnboardingFlowTests TimerFinishScreenTests WorkoutSetupScreenTests WeeklyProgressScreenTests PlanAfterEmptyingTests ExerciseCountdownScreenTests SessionClockScreenTests OwnExerciseEditingTests
           - shard: 4
             classes: AdjustContextScreenTests WeeklyPlanScreenTests BMISourcesScreenTests KeepsWhatYouTypedTests TrainrUITests UnstuckJourneyTests TimerAlertScreenTests
     steps:

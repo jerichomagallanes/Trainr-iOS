@@ -234,6 +234,33 @@ nonisolated struct WorkoutDraft: Equatable, Sendable {
         return day
     }
 
+    // One of the client's own movements, changed from its page, as this draft
+    // should now hold it: under its new name wherever it stands and, where
+    // how a set of it is counted changed and nothing of it is logged, with
+    // sets made again for the new answer. It keeps its place, its superset
+    // and its rest. What a set should ask for comes from the client's
+    // history, so the new sets are the caller's to make; nil keeps the old.
+    func refreshed(
+        from entry: CatalogExercise, rebuilt: (WorkoutExercise) -> WorkoutExercise?
+    ) -> WorkoutDraft {
+        var draft = self
+        draft.exercises = exercises.map { current in
+            guard current.exercise.exerciseKey == entry.key else { return current }
+            var changed = current
+            changed.exercise.name = entry.name
+            guard current.exercise.measure != entry.measure, !current.isLocked,
+                  var fresh = rebuilt(changed.exercise)
+            else { return changed }
+            fresh.id = current.exercise.id
+            fresh.name = entry.name
+            fresh.supersetGroup = current.exercise.supersetGroup
+            fresh.restTime = current.exercise.restTime
+            fresh.pinnedReps = nil
+            return DraftExercise(exercise: fresh)
+        }
+        return draft
+    }
+
     private func changing(_ id: UUID, _ change: (inout DraftExercise) -> Void) -> WorkoutDraft {
         guard let index = exercises.firstIndex(where: { $0.id == id }) else { return self }
         var draft = self

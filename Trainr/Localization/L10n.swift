@@ -440,6 +440,7 @@ nonisolated enum L10n {
     static var ownEdit: String { String(localized: "own_edit") }
     static var ownEquipmentLabel: String { String(localized: "own_equipment_label") }
     static var ownMeasureLabel: String { String(localized: "own_measure_label") }
+    static var ownMeasureLocked: String { String(localized: "own_measure_locked") }
     static var ownMeasureReps: String { String(localized: "own_measure_reps") }
     static var ownMeasureTime: String { String(localized: "own_measure_time") }
     static var ownMeasureWeight: String { String(localized: "own_measure_weight") }

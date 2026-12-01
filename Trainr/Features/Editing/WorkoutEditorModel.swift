@@ -141,6 +141,28 @@ final class WorkoutEditorModel {
         edit { $0.replacing(id, with: with) }
     }
 
+    // One of their own was changed from its page. The workout is about to be
+    // saved over what is stored, so it takes the new name, or it would write
+    // the old one back. How a set of it is counted can only have changed for
+    // one no saved workout has, which here is one this edit has just added:
+    // its sets are made again the way adding it would make them, as many as
+    // it had. What was loaded takes the new name too, because a rename made
+    // on another page is not a change to this workout to ask about on leaving.
+    func ownExerciseChanged(_ exerciseKey: String) {
+        guard let user, let entry = dependencies.catalog[exerciseKey] else { return }
+        original = original.refreshed(from: entry) { _ in nil }
+        let weeks = allWeeks()
+        let now = clock.now()
+        edit { draft in
+            draft.refreshed(from: entry) { stale in
+                prefill.exercise(
+                    for: exerciseKey, user: user, history: weeks, now: now,
+                    sets: stale.sets.count, restSeconds: stale.restTime
+                )
+            }
+        }
+    }
+
     func remove(_ id: UUID) { edit { $0.removing(id) } }
 
     func move(from: Int, to: Int) { edit { $0.moving(from: from, to: to) } }

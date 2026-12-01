@@ -4135,6 +4135,17 @@
         }
       }
     },
+    "own_measure_locked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It's in your workouts, so this stays as it is. To count it another way, create a new exercise."
+          }
+        }
+      }
+    },
     "own_measure_reps": {
       "extractionState": "manual",
       "localizations": {

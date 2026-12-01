@@ -24,15 +24,23 @@ nonisolated struct OwnExerciseForm: Equatable, Sendable {
         copy.name = String(name.prefix(Self.maxNameCharacters))
         return copy
     }
+
+    // The four answers one of theirs was made with, to be changed.
+    static func of(_ entry: CatalogExercise) -> OwnExerciseForm {
+        OwnExerciseForm(
+            name: entry.name, equipment: entry.equipment, primary: entry.primary, measure: entry.measure
+        )
+    }
 }
 
 nonisolated extension ExerciseCatalog {
     // Two movements with one name cannot be told apart in a list, whoever
-    // wrote either of them.
-    func nameIsTaken(_ name: String) -> Bool {
+    // wrote either of them. A movement being renamed does not stand in its
+    // own way.
+    func nameIsTaken(_ name: String, except key: String? = nil) -> Bool {
         let wanted = name.trimmingCharacters(in: .whitespaces).lowercased()
         guard !wanted.isEmpty else { return false }
-        return (all + own).contains { $0.name.lowercased() == wanted }
+        return (all + own).contains { $0.key != key && $0.name.lowercased() == wanted }
     }
 }
 
@@ -149,6 +157,37 @@ final class OwnExerciseRepository {
         )
         shelf.replace(try store.ownExercises())
         return entry
+    }
+
+    // One of theirs, changed. Its key stays, so every workout and every set
+    // logged with it are still its own, and a new name reaches all of them.
+    // Nil when the form is incomplete, the name is another movement's, the
+    // movement is not one of theirs still on the list, or how a set of it is
+    // counted would change while a workout has it.
+    func update(key: String, form: OwnExerciseForm) throws -> CatalogExercise? {
+        guard let current = shelf.own.first(where: { $0.key == key }),
+              form.isComplete, let equipment = form.equipment, let primary = form.primary,
+              let measure = form.measure, !shelf.nameIsTaken(form.cleanName, except: key)
+        else { return nil }
+        if measure != current.measure, try isInWorkouts(key: key) { return nil }
+        let written = try store.updateOwnExercise(
+            OwnExerciseRow(
+                key: key, name: form.cleanName, equipment: equipment.rawValue,
+                primaryMuscle: primary.rawValue, measure: measure.rawValue
+            )
+        )
+        shelf.replace(try store.ownExercises())
+        guard written else { return nil }
+        return OwnExercises.entry(
+            key: key, name: form.cleanName, equipment: equipment, primary: primary, measure: measure
+        )
+    }
+
+    // Whether any workout, in any week, has it. Once one does, how a set of it
+    // is counted stays: the sets already written, and anything logged, are in
+    // that shape.
+    func isInWorkouts(key: String) throws -> Bool {
+        try store.workoutsUse(exerciseKey: key)
     }
 
     func delete(key: String) throws {

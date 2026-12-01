@@ -16,9 +16,10 @@ nonisolated struct ChartPoint: Equatable, Sendable {
 }
 
 nonisolated struct ExerciseDetailState: Equatable, Sendable {
-    // One the client made: there is no technique to show for it, and it is
-    // theirs to delete.
+    // One the client made: there is no technique to show for it.
     var isOwn = false
+    // One of theirs still on their list, so still theirs to change or delete.
+    var canChange = false
     var name = ""
     var equipment = Equipment.none
     var measure = ExerciseMeasure.reps
@@ -46,6 +47,12 @@ final class ExerciseDetailModel {
     init(dependencies: AppDependencies, exerciseKey: String) {
         self.dependencies = dependencies
         self.exerciseKey = exerciseKey
+        reload()
+    }
+
+    // Read again after one of theirs was changed, so the page shows it as it
+    // now is.
+    func reload() {
         let store = dependencies.store
         let user = dependencies.attempt("currentUser", { try store.currentUser() })
         let movement = dependencies.catalog[exerciseKey]
@@ -56,6 +63,7 @@ final class ExerciseDetailModel {
         } ?? []
         state = ExerciseDetailState(
             isOwn: movement?.isOwn == true,
+            canChange: movement?.isOwn == true && dependencies.catalog.own.contains { $0.key == exerciseKey },
             name: movement?.name ?? "",
             equipment: movement?.equipment ?? Equipment.none,
             measure: movement?.measure ?? .reps,
@@ -76,7 +84,7 @@ final class ExerciseDetailModel {
 
     // True once it is off the client's list.
     func delete() -> Bool {
-        guard state.isOwn else { return false }
+        guard state.canChange else { return false }
         return dependencies.attempt("deleteOwnExercise", {
             try dependencies.ownExercises.delete(key: exerciseKey)
             return true

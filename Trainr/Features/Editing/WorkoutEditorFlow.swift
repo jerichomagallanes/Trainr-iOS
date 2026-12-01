@@ -6,6 +6,7 @@ enum EditorStep: Hashable {
     case picker(replacing: UUID?)
     case detail(exerciseKey: String, replacing: UUID?, offered: Bool)
     case ownExercise(name: String, replacing: UUID?)
+    case editOwnExercise(exerciseKey: String)
 }
 
 // The whole edit, from opening a workout to saving it or throwing it away, on
@@ -25,6 +26,8 @@ struct WorkoutEditorFlow: View {
     // opened from: one of the client's own was made, or one was deleted.
     @State private var createdKey: String?
     @State private var deletions = 0
+    // Changes made to one of theirs from the form, for the pages under it.
+    @State private var edits = 0
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -105,7 +108,7 @@ struct WorkoutEditorFlow: View {
                 onBack: { if !path.isEmpty { path.removeLast() } },
                 created: createdKey,
                 onCreatedHandled: { createdKey = nil },
-                deletions: deletions
+                ownChanges: deletions + edits
             )
         case .detail(let exerciseKey, let replacing, let offered):
             ExerciseDetailScreen(
@@ -119,8 +122,22 @@ struct WorkoutEditorFlow: View {
                     }
                     path = []
                 },
+                onEdit: { path.append(.editOwnExercise(exerciseKey: exerciseKey)) },
                 onDeleted: {
                     deletions += 1
+                    if !path.isEmpty { path.removeLast() }
+                },
+                onBack: { if !path.isEmpty { path.removeLast() } },
+                edits: edits
+            )
+        case .editOwnExercise(let exerciseKey):
+            // Changed, it is changed in the workout being edited too, which is
+            // about to be saved over what is stored.
+            OwnExerciseScreen(
+                name: "", editing: exerciseKey,
+                onSaved: { key in
+                    model.ownExerciseChanged(key)
+                    edits += 1
                     if !path.isEmpty { path.removeLast() }
                 },
                 onBack: { if !path.isEmpty { path.removeLast() } }
@@ -131,7 +148,7 @@ struct WorkoutEditorFlow: View {
             // the list ticked, beside whatever was ticked before it.
             OwnExerciseScreen(
                 name: name,
-                onCreated: { key in
+                onSaved: { key in
                     if let replacing {
                         model.replace(replacing, with: key)
                         path = []

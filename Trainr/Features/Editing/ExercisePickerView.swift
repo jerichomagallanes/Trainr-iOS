@@ -15,7 +15,9 @@ struct ExercisePickerView: View {
     // was made, or one was deleted.
     var created: String?
     var onCreatedHandled: () -> Void = {}
-    var deletions = 0
+    // Counts the deletions and changes made to their own from the pages
+    // opened from here, so the list shows them as they now are.
+    var ownChanges = 0
 
     @State private var model: ExercisePickerModel?
 
@@ -45,7 +47,7 @@ struct ExercisePickerView: View {
             model?.created(key)
             onCreatedHandled()
         }
-        .onChange(of: deletions) { model?.refresh() }
+        .onChange(of: ownChanges) { model?.refresh() }
     }
 
     // A search left focused comes back focused, and the keyboard it brings

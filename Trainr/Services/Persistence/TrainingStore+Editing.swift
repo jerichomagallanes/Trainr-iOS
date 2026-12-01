@@ -182,6 +182,32 @@ extension TrainingStore {
         try context.save()
     }
 
+    // Only one still on the list: a deleted movement is not changed. Every
+    // workout that has it, logged or not, takes the new name in the same
+    // save, because it is the same movement and half a rename would leave it
+    // called one thing on its page and another in the workouts.
+    func updateOwnExercise(_ row: OwnExerciseRow) throws -> Bool {
+        let key = row.key
+        let matching = FetchDescriptor<CustomExerciseRecord>(
+            predicate: #Predicate { $0.exerciseKey == key && $0.retiredAt == nil }
+        )
+        guard let record = try context.fetch(matching).first else { return false }
+        record.name = row.name
+        record.equipment = row.equipment
+        record.primaryMuscle = row.primaryMuscle
+        record.measure = row.measure
+        let uses = FetchDescriptor<WorkoutExerciseRecord>(predicate: #Predicate { $0.exerciseKey == key })
+        try context.fetch(uses).forEach { $0.name = row.name }
+        try context.save()
+        return true
+    }
+
+    func workoutsUse(exerciseKey key: String) throws -> Bool {
+        try context.fetchCount(
+            FetchDescriptor<WorkoutExerciseRecord>(predicate: #Predicate { $0.exerciseKey == key })
+        ) > 0
+    }
+
     func retireOwnExercise(key: String, at date: Date) throws {
         let matching = FetchDescriptor<CustomExerciseRecord>(
             predicate: #Predicate { $0.exerciseKey == key }

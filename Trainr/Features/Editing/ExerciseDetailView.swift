@@ -15,8 +15,11 @@ struct ExerciseDetailScreen: View {
     let exerciseKey: String
     var offer: ExerciseOffer?
     var onAccept: () -> Void = {}
+    var onEdit: () -> Void = {}
     var onDeleted: () -> Void = {}
     var onBack: () -> Void = {}
+    // Counts the changes made to it from the form, so the page reads it again.
+    var edits = 0
 
     @State private var model: ExerciseDetailModel?
 
@@ -24,7 +27,7 @@ struct ExerciseDetailScreen: View {
         Group {
             if let model {
                 ExerciseDetailView(
-                    state: model.state, offer: offer, onAccept: onAccept,
+                    state: model.state, offer: offer, onAccept: onAccept, onEdit: onEdit,
                     onDelete: { if model.delete() { onDeleted() } },
                     onBack: onBack
                 )
@@ -38,6 +41,7 @@ struct ExerciseDetailScreen: View {
                 model = ExerciseDetailModel(dependencies: dependencies, exerciseKey: exerciseKey)
             }
         }
+        .onChange(of: edits) { model?.reload() }
     }
 }
 
@@ -48,6 +52,7 @@ struct ExerciseDetailView: View {
     // to read: on a movement already in the workout there is nothing to add.
     var offer: ExerciseOffer?
     var onAccept: () -> Void = {}
+    var onEdit: () -> Void = {}
     var onDelete: () -> Void = {}
     var onBack: () -> Void = {}
 
@@ -98,7 +103,12 @@ struct ExerciseDetailView: View {
                     .font(.body14)
                     .foregroundStyle(Color.onSurfaceMuted)
                 history
-                QuietAction(title: L10n.ownDelete) { askToDelete = true }
+                // Still on their list, it is still theirs to change or to take
+                // off it. A deleted one is only its history.
+                if state.canChange {
+                    PrimaryButton(title: L10n.ownEdit, isPrimary: false, action: onEdit)
+                    QuietAction(title: L10n.ownDelete) { askToDelete = true }
+                }
             } else {
                 tabs
             }
