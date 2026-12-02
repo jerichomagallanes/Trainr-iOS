@@ -60,7 +60,7 @@ Adjust today's free-text path goes through an intent interpreter that turns the 
 
 ## 🚀 Getting Started
 
-1. Open `Trainr.xcodeproj` in Xcode 26 or later.
+1. Open `Trainr.xcodeproj` in Xcode 27 or later, the version CI and the store builds use.
 2. Build and run. Generation needs no credentials; `GoogleService-Info.plist` in `Trainr/Resources/` (gitignored) is only for Crashlytics.
 
 Tests: `xcodebuild test -project Trainr.xcodeproj -scheme Trainr -destination 'platform=iOS Simulator,name=iPhone 17 Pro 27'`
