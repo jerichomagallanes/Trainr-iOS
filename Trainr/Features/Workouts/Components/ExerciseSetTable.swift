@@ -108,7 +108,7 @@ struct ExerciseSetTable: View {
                 .font(.labelLarge)
                 .foregroundStyle(Color.onSurface)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(Color.surfaceRaised, in: .rect(cornerRadius: CornerRadius.medium))
+                .background(Color.surfaceControl, in: .rect(cornerRadius: CornerRadius.medium))
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -259,7 +259,7 @@ private struct SetRow: View {
             .foregroundStyle(set.isCompleted ? Color.onStatus : Color.onSurfaceMuted)
             .frame(width: checkSize, height: checkSize)
             .background(
-                set.isCompleted ? Color.statusDone : Color.surfaceRaised,
+                set.isCompleted ? Color.statusDone : Color.surfaceControl,
                 in: .rect(cornerRadius: CornerRadius.small)
             )
     }

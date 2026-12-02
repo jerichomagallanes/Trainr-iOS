@@ -50,7 +50,7 @@ struct RestBar: View {
                 .foregroundStyle(filled ? Color.onBrand : Color.onSurface)
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .background(
-                    filled ? Color.brand : Color.surfaceRaised,
+                    filled ? Color.brandLarge : Color.surfaceControl,
                     in: .rect(cornerRadius: CornerRadius.medium)
                 )
                 .contentShape(.rect)

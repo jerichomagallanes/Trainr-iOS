@@ -210,7 +210,7 @@ struct RoutineDetailView: View {
                 .foregroundStyle(Color.onBrand)
                 .padding(.horizontal, Spacing.card)
                 .frame(minHeight: 36)
-                .background(Color.brand, in: Capsule())
+                .background(Color.brandLarge, in: Capsule())
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -406,7 +406,7 @@ struct RoutineDetailView: View {
                     .font(.labelLarge)
                     .foregroundStyle(Color.dangerInk)
                     .frame(maxWidth: .infinity, minHeight: ComponentHeight.medium)
-                    .background(Color.surfaceRaised, in: .rect(cornerRadius: CornerRadius.medium))
+                    .background(Color.surfaceControl, in: .rect(cornerRadius: CornerRadius.medium))
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)

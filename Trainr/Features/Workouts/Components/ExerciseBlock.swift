@@ -118,7 +118,7 @@ struct RestChip: View {
         .foregroundStyle(Color.onSurface)
         .padding(.horizontal, Spacing.card)
         .frame(minHeight: 40)
-        .background(Color.surfaceRaised, in: .rect(cornerRadius: CornerRadius.medium))
+        .background(Color.surfaceControl, in: .rect(cornerRadius: CornerRadius.medium))
         .contentShape(.rect)
     }
 }
