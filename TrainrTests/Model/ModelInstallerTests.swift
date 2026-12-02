@@ -45,9 +45,12 @@ struct ModelInstallerTests {
         )
     }
 
+    // The deadline only turns a hang into a failure. The hash is checked at
+    // utility priority, and on a runner busy with the rest of the suite that
+    // has taken longer than fifteen seconds, so the wait allows two minutes.
     @discardableResult
     private func settle(
-        _ installer: ModelInstaller, seconds: Double = 15, until done: (ModelState) -> Bool
+        _ installer: ModelInstaller, seconds: Double = 120, until done: (ModelState) -> Bool
     ) async throws -> [ModelState] {
         var seen: [ModelState] = [installer.state]
         let deadline = ContinuousClock.now + .seconds(seconds)
