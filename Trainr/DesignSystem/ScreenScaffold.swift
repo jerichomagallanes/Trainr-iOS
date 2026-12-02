@@ -102,11 +102,14 @@ struct TopBar<Trailing: View>: View {
     var onBack: (() -> Void)?
     var closeInsteadOfBack = false
     var showLogo = true
+    // A screen that is about one thing names it here instead of the wordmark,
+    // beside the way back, the way the workout names its day.
+    var title: String?
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
         ZStack {
-            if showLogo {
+            if showLogo && title == nil {
                 Image("Wordmark")
                     .resizable()
                     .scaledToFit()
@@ -123,7 +126,16 @@ struct TopBar<Trailing: View>: View {
                     }
                     .accessibilityLabel(closeInsteadOfBack ? L10n.close : L10n.back)
                 }
-                Spacer()
+                if let title {
+                    Text(title)
+                        .font(.sectionTitle)
+                        .foregroundStyle(Color.onSurface)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityAddTraits(.isHeader)
+                } else {
+                    Spacer()
+                }
                 trailing
             }
             .padding(.horizontal, Spacing.extraSmall)

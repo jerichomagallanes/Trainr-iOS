@@ -16,11 +16,6 @@ struct RoutineDetailModelTests {
 
     private func storedDay(_ dayNumber: Int) throws -> WorkoutDay { try fixture.storedDay(dayNumber) }
 
-    // A countdown times a hold, so the tests about it start one on the plank.
-    private func hold(_ model: RoutineDetailModel) throws -> ExerciseUi {
-        try #require(model.state.routine.exercises.first { $0.measure == .duration })
-    }
-
     init() throws {
         fixture = try RoutineDetailFixture()
     }
@@ -69,12 +64,12 @@ struct RoutineDetailModelTests {
 
     // MARK: - Ticking
 
-    @Test("Ticking an exercise marks it and leaves the others alone")
-    func togglingMarksOneExercise() throws {
+    @Test("Ticking every set of an exercise finishes it and leaves the others alone")
+    func tickingMarksOneExercise() throws {
         let model = loaded(day: firstDayNumber)
         let first = try #require(model.state.routine.exercises.first)
 
-        model.toggleExercise(at: first.position)
+        model.tickEverySet(at: first.position)
 
         #expect(model.state.routine.exercises[0].isCompleted)
         #expect(model.state.routine.exercises.dropFirst().allSatisfy { !$0.isCompleted })
@@ -85,7 +80,8 @@ struct RoutineDetailModelTests {
         let dayNumber = firstDayNumber
         let model = loaded(day: dayNumber)
         let first = try #require(model.state.routine.exercises.first)
-        model.toggleExercise(at: first.position)
+        model.tickEverySet(at: first.position)
+        model.screenWentAway()
 
         let reopened = loaded(day: dayNumber)
 
@@ -98,7 +94,7 @@ struct RoutineDetailModelTests {
         #expect(!model.state.routine.isComplete)
 
         for exercise in model.state.routine.exercises {
-            model.toggleExercise(at: exercise.position)
+            model.tickEverySet(at: exercise.position)
         }
 
         #expect(model.state.routine.isComplete)
@@ -121,15 +117,17 @@ struct RoutineDetailModelTests {
         }
     }
 
-    @Test("Finishing the routine stops a running timer")
-    func completingClearsTheTimer() throws {
+    @Test("Finishing the routine ends a running rest")
+    func completingEndsTheRest() throws {
         let model = loaded(day: firstDayNumber)
-        model.startTimer(for: try hold(model))
-        #expect(model.state.timer != nil)
+        var set = try #require(model.state.routine.exercises.first?.sets.first)
+        set.isCompleted = true
+        model.update(set, at: 1)
+        #expect(model.state.rest != nil)
 
         model.completeRoutine()
 
-        #expect(model.state.timer == nil)
+        #expect(model.state.rest == nil)
     }
 
     @Test("Starting over clears the ticks and the logged numbers")
@@ -229,124 +227,30 @@ struct RoutineDetailModelTests {
         #expect(stored.actualOrigin == .typed)
     }
 
-    // MARK: - Timer
+    // MARK: - The exercise page
 
-    @Test("Starting a timer runs it against the exercise it was started for")
-    func startingATimerRunsForThatExercise() throws {
-        let model = loaded(day: firstDayNumber)
-        let plank = try hold(model)
-
-        model.startTimer(for: plank)
-
-        let timer = try #require(model.state.timer)
-        #expect(timer.position == plank.position)
-        #expect(timer.isRunning)
-    }
-
-    // The pause between its sets is the rest's to count. A second clock over
-    // the same minutes would time nothing and log nothing, so there is none.
-    @Test("A movement counted in reps has no countdown to start")
-    func repsHaveNoCountdown() throws {
-        let model = loaded(day: firstDayNumber)
-        let squat = try #require(model.state.routine.exercises.first { $0.measure != .duration })
-
-        model.startTimer(for: squat)
-
-        #expect(model.state.timer == nil)
-    }
-
-    @Test("Asking a movement counted in reps for a countdown leaves a running one alone")
-    func repsDoNotTakeTheTimer() throws {
-        let model = loaded(day: firstDayNumber)
-        let plank = try hold(model)
-        let squat = try #require(model.state.routine.exercises.first { $0.measure != .duration })
-        model.startTimer(for: plank)
-
-        model.startTimer(for: squat)
-
-        #expect(model.state.timer?.position == plank.position)
-    }
-
-    @Test("Pausing holds the time and resuming sets it going again")
-    func pausingAndResuming() throws {
-        let model = loaded(day: firstDayNumber)
-        model.startTimer(for: try hold(model))
-
-        model.pauseTimer()
-        #expect(model.state.timer?.isRunning == false)
-
-        model.resumeTimer()
-        #expect(model.state.timer?.isRunning == true)
-    }
-
-    @Test("Resetting returns to the top of the interval without leaving it")
-    func resettingKeepsTheTimer() throws {
-        let model = loaded(day: firstDayNumber)
-        model.startTimer(for: try hold(model))
-        let total = try #require(model.state.timer).totalSeconds
-
-        model.resetTimer()
-
-        let timer = try #require(model.state.timer)
-        #expect(timer.remainingSeconds == total)
-        #expect(!timer.isRunning)
-    }
-
-    @Test("Stopping takes the timer away")
-    func stoppingClearsTheTimer() throws {
-        let model = loaded(day: firstDayNumber)
-        model.startTimer(for: try hold(model))
-        #expect(model.state.timer != nil)
-
-        model.stopTimer()
-
-        #expect(model.state.timer == nil)
-    }
-
-    @Test("Resuming when nothing is running does not invent a timer")
-    func resumingWithoutATimerDoesNothing() throws {
-        let model = loaded(day: firstDayNumber)
-
-        model.resumeTimer()
-
-        #expect(model.state.timer == nil)
-    }
-
-    // MARK: - Video
-
-    @Test("Opening a tutorial closes the one already open")
-    func onlyOneTutorialIsOpen() throws {
-        let model = loaded(day: firstDayNumber)
-        let exercises = model.state.routine.exercises
-        try #require(exercises.count > 1)
-
-        model.toggleVideo(at: exercises[0].position)
-        #expect(model.state.expandedVideo?.isOn(exercises[0]) == true)
-
-        model.toggleVideo(at: exercises[1].position)
-        #expect(model.state.expandedVideo?.isOn(exercises[1]) == true)
-    }
-
-    @Test("Tapping the open tutorial again closes it")
-    func aSecondTapClosesTheTutorial() throws {
+    @Test("Tapping a movement opens its own page")
+    func tappingAMovementOpensItsPage() throws {
         let model = loaded(day: firstDayNumber)
         let first = try #require(model.state.routine.exercises.first)
 
-        model.toggleVideo(at: first.position)
-        model.toggleVideo(at: first.position)
+        model.showHowTo(at: first.position)
 
-        #expect(model.state.expandedVideo == nil)
+        #expect(model.state.detailKey == first.exerciseKey)
+        model.dismissDetail()
+        #expect(model.state.detailKey == nil)
     }
 
     @Test("A guidance request names the exercise, not its place in the day")
     func guidanceIsFoundByKey() throws {
         let model = loaded(day: firstDayNumber)
         let second = try #require(model.state.routine.exercises.last)
+        model.openAdjustSheet()
 
         model.showHowTo(key: "plank")
 
-        #expect(model.state.scrollToPosition == second.position)
-        #expect((model.state.expandedHowTo ?? model.state.expandedVideo)?.isOn(second) == true)
+        #expect(model.state.detailKey == second.exerciseKey)
+        #expect(!model.state.isShowingAdjustSheet)
     }
 
     @Test("A guidance note opens the sheet on the exercises and the reasons otherwise")
@@ -371,12 +275,10 @@ struct RoutineDetailModelTests {
 
         model.showHowTo(key: "barbell_bench_press")
 
-        #expect(model.state.expandedHowTo == nil)
-        #expect(model.state.expandedVideo == nil)
-        #expect(model.state.scrollToPosition == nil)
+        #expect(model.state.detailKey == nil)
     }
 
-    // MARK: - A tutorial and the movement it was opened on
+    // MARK: - A page and the movement it was opened on
 
     private func substituted(_ model: RoutineDetailModel, for exercise: ExerciseUi) throws -> ExerciseUi {
         try fixture.replace(exerciseID: try #require(exercise.exerciseID))
@@ -388,128 +290,71 @@ struct RoutineDetailModelTests {
         return standing
     }
 
-    @Test("Undoing a substitution takes the withdrawn movement's tutorial with it")
-    func undoingASubstitutionClosesItsTutorial() throws {
+    @Test("Undoing a substitution takes the withdrawn movement's page with it")
+    func undoingASubstitutionClosesItsPage() throws {
         let model = loaded(day: firstDayNumber)
         let plank = try #require(model.state.routine.exercises.last)
         let substitute = try substituted(model, for: plank)
-        model.toggleVideo(at: substitute.position)
-        try #require(model.state.expandedVideo != nil)
+        model.showHowTo(at: substitute.position)
+        try #require(model.state.detailKey != nil)
 
         model.undoAdjustment()
 
-        #expect(model.state.expandedVideo == nil)
-        #expect(model.state.expandedHowTo == nil)
+        #expect(model.state.detailKey == nil)
     }
 
-    @Test("Any reload that finds another movement at the position closes the tutorial")
-    func aReplacedMovementLosesItsTutorial() throws {
+    @Test("Any reload that takes the movement out of the day closes its page")
+    func aReplacedMovementLosesItsPage() throws {
         let model = loaded(day: firstDayNumber)
         let plank = try #require(model.state.routine.exercises.last)
-        model.toggleHowTo(at: plank.position)
-        try #require(model.state.expandedHowTo != nil)
+        model.showHowTo(at: plank.position)
+        try #require(model.state.detailKey == plank.exerciseKey)
 
         _ = try substituted(model, for: plank)
 
-        #expect(model.state.expandedHowTo == nil)
-        #expect(model.state.expandedVideo == nil)
+        #expect(model.state.detailKey == nil)
     }
 
-    @Test("The restored movement's own tutorial still opens afterwards")
-    func theRestoredMovementsTutorialStillOpens() throws {
+    @Test("The restored movement's own page still opens afterwards")
+    func theRestoredMovementsPageStillOpens() throws {
         let model = loaded(day: firstDayNumber)
         let plank = try #require(model.state.routine.exercises.last)
         let substitute = try substituted(model, for: plank)
-        model.toggleVideo(at: substitute.position)
+        model.showHowTo(at: substitute.position)
         model.undoAdjustment()
         let restored = try #require(
             model.state.routine.exercises.first { $0.position == plank.position }
         )
 
-        model.toggleVideo(at: restored.position)
+        model.showHowTo(at: restored.position)
 
-        #expect(model.state.expandedVideo?.isOn(restored) == true)
+        #expect(model.state.detailKey == restored.exerciseKey)
     }
 
     // The guard on the fix above: a reload that replaces nothing must not close
-    // a tutorial somebody left open.
-    @Test("A reload leaves a tutorial on the movement that stayed put open")
-    func aReloadKeepsATutorialThatStillBelongs() throws {
+    // a page somebody left open.
+    @Test("A reload leaves the page of a movement that stayed put open")
+    func aReloadKeepsAPageThatStillBelongs() throws {
         let model = loaded(day: firstDayNumber)
         let first = try #require(model.state.routine.exercises.first)
-        model.toggleHowTo(at: first.position)
+        model.showHowTo(at: first.position)
 
         model.load()
 
-        #expect(model.state.expandedHowTo?.isOn(first) == true)
+        #expect(model.state.detailKey == first.exerciseKey)
     }
 
-    @Test("Leaving the screen stops the clock advancing")
-    func theScreenGoingAwayStopsTheTimer() async throws {
+    @Test("Leaving the screen stops the rest counting")
+    func theScreenGoingAwayStopsTheRest() async throws {
         let model = loaded(day: firstDayNumber)
-        model.startTimer(for: try hold(model))
+        var set = try #require(model.state.routine.exercises.first?.sets.first)
+        set.isCompleted = true
+        model.update(set, at: 1)
         model.screenWentAway()
-        let atRest = try #require(model.state.timer).remainingSeconds
+        let atRest = try #require(model.state.rest).remainingSeconds
 
         try? await Task.sleep(for: .milliseconds(1200))
 
-        #expect(model.state.timer?.remainingSeconds == atRest)
-    }
-
-    // MARK: - Minutes
-
-    // One estimate for the header, the plan card and the per-exercise minutes,
-    // adjusted or not: a stale stored duration is never what the screen shows.
-    @Test("The header and the plan card agree on the minutes")
-    func theHeaderAndThePlanCardAgreeOnTheMinutes() throws {
-        let plan = try #require(try dependencies.store.plan(for: userID, weekNumber: 1))
-        let profile = try #require(try dependencies.store.currentUser())
-        let day = try storedDay(firstDayNumber)
-        let card = try #require(
-            WeeklyPlanModel.state(for: plan).deriving(user: profile, catalog: dependencies.catalog)
-                .days.first { $0.day.id == day.id }?.derived
-        )
-
-        let model = loaded(day: firstDayNumber)
-
-        let header = try #require(model.state.totalMinutes)
-        #expect(header == card.minutes)
-        #expect(header == day.remainingMinutes(profile, dependencies.catalog))
-        #expect(header != day.duration)
-        #expect(model.state.routine.exercises.map(\.minutes) != day.visibleExercises.map(\.durationMinutes))
-    }
-
-    // Each hold of a movement done in several is timed for itself: the
-    // countdown is one set long, not the minutes of the whole block.
-    @Test("A hold of several sets is timed one set at a time")
-    func severalHoldsAreTimedOneAtATime() throws {
-        let model = loaded(day: firstDayNumber)
-        let plank = try hold(model)
-        try #require(plank.sets.count > 1)
-
-        model.startTimer(for: plank)
-
-        let timer = try #require(model.state.timer)
-        #expect(timer.totalSeconds == plank.sets[0].targetSeconds)
-        #expect(timer.setNumber == 1)
-        #expect(timer.totalSeconds < plank.minutes * 60)
-    }
-
-    // Ticking the set that was held puts the button back for the next one.
-    @Test("Ticking the set being held ends its countdown and the next times the next set")
-    func tickingTheHeldSetMakesWayForTheNext() throws {
-        let model = loaded(day: firstDayNumber)
-        let plank = try hold(model)
-        model.startTimer(for: plank)
-
-        var held = plank.sets[0]
-        held.isCompleted = true
-        model.update(held, at: plank.position)
-        #expect(model.state.timer == nil)
-
-        model.startTimer(for: try hold(model))
-        #expect(model.state.timer?.setNumber == 2)
-        model.stopTimer()
-        model.screenWentAway()
+        #expect(model.state.rest?.remainingSeconds == atRest)
     }
 }

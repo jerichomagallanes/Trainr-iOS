@@ -1,8 +1,8 @@
 import Foundation
 
 // The pause between two sets, counted down from the tick that ended the first.
-// It knows when it ends rather than counting ticks, as the exercise countdown
-// does, so a spell in the background loses no time.
+// It knows when it ends rather than counting ticks, so a spell in the
+// background loses no time.
 nonisolated struct RestTimerUi: Equatable, Sendable {
     // The set whose tick started it: un-ticking that set is taking the rest back.
     var exerciseID: UUID?
@@ -23,6 +23,12 @@ nonisolated struct RestTimerUi: Equatable, Sendable {
     var display: String {
         let seconds = remainingSeconds % 60
         return "\(remainingSeconds / 60):" + (seconds < 10 ? "0" : "") + "\(seconds)"
+    }
+
+    // The panel's figure: the minutes always in two digits, the way a
+    // countdown on a gym clock reads.
+    var clockFace: String {
+        String(format: "%02d:%02d", remainingSeconds / 60, remainingSeconds % 60)
     }
 
     var fractionLeft: Double {

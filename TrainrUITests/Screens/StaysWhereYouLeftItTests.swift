@@ -21,28 +21,28 @@ final class StaysWhereYouLeftItTests: XCTestCase {
     }
 
     @MainActor
-    func testDarkModeLeavesARunningCountdownOnTheDayScreen() {
+    func testDarkModeLeavesARunningRestOnTheDayScreen() {
         app = .launched(.midWeek)
         XCTAssertTrue(app.staticTexts["YOUR WEEKLY WORKOUT PLAN"].waitForExistence(timeout: 20))
-        // The day with a hold still to do: a countdown times a hold.
-        app.button(containing: "Cardio & Core").tap()
-        XCTAssertTrue(app.staticTexts["CARDIO & CORE"].waitForExistence(timeout: 10))
-        let start = app.buttons["Start timer"].firstMatch
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        app.scrollUntilHittable(start)
-        start.tap()
-        XCTAssertTrue(app.staticTexts["Exercise in progress…"].waitForExistence(timeout: 5))
+        app.button(containing: "Lower Body Power").tap()
+        XCTAssertTrue(app.staticTexts["LOWER BODY POWER"].waitForExistence(timeout: 10))
+        // Ticking a set is what starts a rest: nothing else starts a countdown.
+        let tick = app.ticks("Set complete", done: false).firstMatch
+        XCTAssertTrue(tick.waitForExistence(timeout: 5))
+        app.scrollUntilHittable(tick)
+        tick.tap()
         let clock = app.staticTexts.matching(
-            NSPredicate(format: "label MATCHES %@", "^Time left: [0-9]+:[0-9]{2}$")
+            NSPredicate(format: "label MATCHES %@", "^Rest, [0-9]+:[0-9]{2} left$")
         ).firstMatch
+        XCTAssertTrue(clock.waitForExistence(timeout: 5))
         let reading = clock.label
 
         XCUIDevice.shared.appearance = .dark
         Thread.sleep(forTimeInterval: afterARepeatWouldHaveLanded)
 
-        XCTAssertTrue(app.staticTexts["CARDIO & CORE"].exists)
+        XCTAssertTrue(app.staticTexts["LOWER BODY POWER"].exists)
         XCTAssertFalse(app.staticTexts["YOUR WEEKLY WORKOUT PLAN"].exists)
-        XCTAssertTrue(app.staticTexts["Exercise in progress…"].exists)
+        XCTAssertTrue(app.buttons["Skip the rest"].exists)
         XCTAssertNotEqual(clock.label, reading)
 
         // One step back reaches the plan, so nothing was stacked on top.

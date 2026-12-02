@@ -40,9 +40,6 @@ struct PluralsTests {
 
     @Test("A part-done session counts on the number of exercises it planned")
     func partDoneSummariesCountOnTheirSecondArgument() {
-        #expect(L10n.exercisesCompletedOfFormat(1, 1) == "1 of 1 exercise completed")
-        #expect(L10n.exercisesCompletedOfFormat(0, 1) == "0 of 1 exercise completed")
-        #expect(L10n.exercisesCompletedOfFormat(2, 6) == "2 of 6 exercises completed")
         #expect(
             L10n.finishedEarlySummaryFormat(1, 1) == "1 of 1 exercise \u{00B7} Finished early"
         )

@@ -20,6 +20,9 @@ struct ExerciseDetailScreen: View {
     var onBack: () -> Void = {}
     // Counts the changes made to it from the form, so the page reads it again.
     var edits = 0
+    // Opened over a workout to read how a movement is done: nothing on it is
+    // changed from there, and it closes rather than going back.
+    var isReading = false
 
     @State private var model: ExerciseDetailModel?
 
@@ -29,7 +32,8 @@ struct ExerciseDetailScreen: View {
                 ExerciseDetailView(
                     state: model.state, offer: offer, onAccept: onAccept, onEdit: onEdit,
                     onDelete: { if model.delete() { onDeleted() } },
-                    onBack: onBack
+                    onBack: onBack,
+                    isReading: isReading
                 )
             } else {
                 Color.surfacePage.ignoresSafeArea()
@@ -55,6 +59,7 @@ struct ExerciseDetailView: View {
     var onEdit: () -> Void = {}
     var onDelete: () -> Void = {}
     var onBack: () -> Void = {}
+    var isReading = false
 
     @State private var askToDelete = false
     @State private var showsHistory = false
@@ -63,7 +68,7 @@ struct ExerciseDetailView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TopBar(onBack: onBack)
+            TopBar(onBack: onBack, closeInsteadOfBack: isReading)
             ScreenContent { page }
         }
         .background(Color.surfacePage)
@@ -105,7 +110,7 @@ struct ExerciseDetailView: View {
                 history
                 // Still on their list, it is still theirs to change or to take
                 // off it. A deleted one is only its history.
-                if state.canChange {
+                if state.canChange && !isReading {
                     PrimaryButton(title: L10n.ownEdit, isPrimary: false, action: onEdit)
                     QuietAction(title: L10n.ownDelete) { askToDelete = true }
                 }

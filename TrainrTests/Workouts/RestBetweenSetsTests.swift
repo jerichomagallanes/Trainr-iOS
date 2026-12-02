@@ -161,34 +161,90 @@ struct RestBetweenSetsTests {
         model.screenWentAway()
     }
 
-    @Test("Starting a hold's own countdown ends the rest")
-    func theExerciseTimerEndsTheRest() throws {
+    // A set that is a span of time is ticked like any other: there is no
+    // countdown of its own to start, and its rest follows the tick.
+    @Test("Ticking a timed set starts its rest")
+    func aTimedSetStartsItsRest() throws {
         let plank = WorkoutExercise(
             exerciseKey: "plank", name: "plank", measure: .duration,
-            sets: [ExerciseSet(setNumber: 1, targetSeconds: 45)],
+            sets: (1...2).map { ExerciseSet(setNumber: $0, targetSeconds: 45) },
             durationMinutes: 2, restTime: 30
         )
-        let model = try loaded([rows, plank])
+        let model = try loaded([plank, rows])
 
         tick(model, 1, set: 1)
-        model.startTimer(for: model.state.routine.exercises[1])
 
-        #expect(model.state.rest == nil)
-        #expect(model.state.timer?.totalSeconds == 45)
-        model.stopTimer()
+        #expect(model.state.rest?.remainingSeconds == 30)
+        model.screenWentAway()
     }
 
-    // One clock for one job: with the rest counting the pause, a countdown on
-    // a movement counted in reps has nothing left to time.
-    @Test("A movement counted in reps keeps its rest when asked for a countdown")
-    func repsKeepTheirRest() throws {
+    @Test("Taking time off a rest moves its end closer")
+    func takingTimeOffShortensTheRest() throws {
+        let model = try loaded([rows, squats])
+        tick(model, 1, set: 1)
+
+        model.shortenRest()
+
+        let rest = try #require(model.state.rest)
+        #expect(rest.remainingSeconds == 90 - RoutineDetailModel.restStepSeconds)
+        #expect(rest.totalSeconds == 90 - RoutineDetailModel.restStepSeconds)
+        model.screenWentAway()
+    }
+
+    // Less than a step left is the same as skipping: over at once, and not
+    // announced, because nobody waited for it to run out.
+    @Test("Taking off more than is left ends the rest without saying so")
+    func takingOffMoreThanIsLeftEndsItSilently() throws {
+        let short = exercise("bent_over_row", rest: 10)
+        let model = try loaded([short, squats])
+        var announced = 0
+        model.screenCameBack(restOver: { announced += 1 })
+        tick(model, 1, set: 1)
+
+        model.shortenRest()
+
+        #expect(model.state.rest == nil)
+        #expect(announced == 0)
+        model.screenWentAway()
+    }
+
+    // The chip on the movement writes the same stored rest the editor does,
+    // so the next tick runs for what was chosen.
+    @Test("Choosing a rest on the workout is what the next tick runs for")
+    func theChosenRestIsTheNextRest() throws {
         let model = try loaded([rows, squats])
 
+        model.setRest(45, at: 1)
         tick(model, 1, set: 1)
-        model.startTimer(for: model.state.routine.exercises[1])
 
-        #expect(model.state.timer == nil)
-        #expect(model.state.rest?.remainingSeconds == 90)
+        #expect(model.state.routine.exercises[0].restSeconds == 45)
+        #expect(model.state.rest?.remainingSeconds == 45)
+        let stored = try #require(try dependencies.store.plan(for: userID, weekNumber: 1))
+        #expect(stored.workoutDays[0].exercises[0].restTime == 45)
+        model.screenWentAway()
+    }
+
+    @Test("A rest turned off starts nothing")
+    func aRestTurnedOffStartsNothing() throws {
+        let model = try loaded([rows, squats])
+
+        model.setRest(0, at: 1)
+        tick(model, 1, set: 1)
+
+        #expect(model.state.rest == nil)
+        model.screenWentAway()
+    }
+
+    // A rest already counting was chosen before the change: it keeps its
+    // length, and the next one takes the new one.
+    @Test("A rest already counting keeps its length when the chip changes")
+    func aRunningRestKeepsItsLength() throws {
+        let model = try loaded([rows, squats])
+        tick(model, 1, set: 1)
+
+        model.setRest(30, at: 1)
+
+        #expect(model.state.rest?.totalSeconds == 90)
         model.screenWentAway()
     }
 
@@ -202,7 +258,7 @@ struct RestBetweenSetsTests {
         tick(model, 1, set: 1)
         model.screenWentAway()
         #expect(model.state.rest != nil)
-        model.screenCameBack(announcing: {}, restOver: { announced += 1 })
+        model.screenCameBack(restOver: { announced += 1 })
 
         #expect(model.state.rest != nil)
         #expect(announced == 0)

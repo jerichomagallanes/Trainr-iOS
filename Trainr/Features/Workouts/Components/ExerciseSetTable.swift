@@ -21,7 +21,7 @@ struct ExerciseSetTable: View {
 
     // Point sizes that hold text: the tick and the set number are illegible,
     // and then clipped, once the type outgrows them.
-    @ScaledMetric(relativeTo: .subheadline) private var checkSize: CGFloat = 24
+    @ScaledMetric(relativeTo: .subheadline) private var checkSize: CGFloat = 32
     @ScaledMetric(relativeTo: .subheadline) private var setColumnWidth: CGFloat = 34
 
     private var showsPrevious: Bool { !previousSets.isEmpty && !isPlanning }
@@ -93,25 +93,25 @@ struct ExerciseSetTable: View {
             ColumnLabel(measure == .duration ? L10n.timeColumn : L10n.repsColumn)
                 .frame(maxWidth: .infinity)
             if showsTick {
-                Color.clear.frame(width: checkSize, height: 1)
+                Image(systemName: "checkmark")
+                    .font(.labelSmall)
+                    .foregroundStyle(Color.onSurfaceMuted)
+                    .frame(width: checkSize)
+                    .accessibilityHidden(true)
             }
         }
     }
 
     private var addSetButton: some View {
         Button(action: onAddSet) {
-            Text(L10n.addSet)
+            Label(L10n.addSet, systemImage: "plus")
                 .font(.labelLarge)
                 .foregroundStyle(Color.onSurface)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, Spacing.small)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(Color.surfaceControl, in: .rect(cornerRadius: CornerRadius.medium))
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .overlay {
-            RoundedRectangle(cornerRadius: CornerRadius.medium)
-                .strokeBorder(Color.outlineControl, lineWidth: 1)
-        }
     }
 }
 
@@ -121,10 +121,13 @@ private struct ColumnLabel: View {
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(text)
+        // Capitals on screen, the word itself to a screen reader, which would
+        // otherwise spell some of them out.
+        Text(text.uppercased())
             .font(.labelSmall)
             .foregroundStyle(Color.onSurfaceMuted)
             .multilineTextAlignment(.center)
+            .accessibilityLabel(text)
     }
 }
 
@@ -144,7 +147,10 @@ private struct SetRow: View {
 
     // While planning, a logged row reads back what was done and takes nothing.
     private var isRecord: Bool { isPlanning && set.isCompleted }
-    private var isLocked: Bool { isReadOnly || isRecord }
+    // In the workout a ticked row is done: it reads as what was lifted, in
+    // full, and is unticked to be changed.
+    private var isTicked: Bool { !isPlanning && set.isCompleted }
+    private var isLocked: Bool { isReadOnly || isRecord || isTicked }
     private var writesTargets: Bool { isPlanning && !isRecord }
 
     var body: some View {
@@ -180,6 +186,11 @@ private struct SetRow: View {
                     }
                 }
             }
+            .padding(.vertical, isTicked ? Spacing.extraSmall : 0)
+            .background(
+                isTicked ? Color.statusDone.opacity(0.22) : Color.clear,
+                in: .rect(cornerRadius: CornerRadius.small)
+            )
             FieldError(message: outOfRange)
         }
     }
@@ -188,6 +199,7 @@ private struct SetRow: View {
         NumberCell(
             value: (writesTargets ? set.targetWeightKg : set.actualWeightKg)
                 .map { SetFormatting.weight($0, in: units) },
+            isDone: isTicked,
             placeholder: writesTargets
                 ? nil : set.targetWeightKg.map { SetFormatting.weight($0, in: units) },
             column: L10n.setWeightCell(
@@ -221,7 +233,9 @@ private struct SetRow: View {
 
     @ViewBuilder
     private var tick: some View {
-        if isLocked {
+        // A ticked row's numbers are locked, but its tick is how it is
+        // unticked, so only a record keeps the tick from being pressed.
+        if isReadOnly || isRecord {
             tickMark
                 .accessibilityLabel(set.isCompleted ? L10n.completed : L10n.notCompleted)
         } else {
@@ -240,10 +254,14 @@ private struct SetRow: View {
     }
 
     private var tickMark: some View {
-        Image(systemName: set.isCompleted ? "checkmark.square.fill" : "square")
-            .font(.oneOff(20))
-            .foregroundStyle(set.isCompleted ? Color.statusDoneInk : Color.outlineControl)
+        Image(systemName: "checkmark")
+            .font(.oneOff(15, .bold))
+            .foregroundStyle(set.isCompleted ? Color.onStatus : Color.onSurfaceMuted)
             .frame(width: checkSize, height: checkSize)
+            .background(
+                set.isCompleted ? Color.statusDone : Color.surfaceControl,
+                in: .rect(cornerRadius: CornerRadius.small)
+            )
     }
 
     @ViewBuilder
@@ -253,6 +271,7 @@ private struct SetRow: View {
             DurationCell(
                 seconds: writesTargets ? set.targetSeconds : set.actualSeconds,
                 placeholderSeconds: writesTargets ? nil : set.targetSeconds,
+                isDone: isTicked,
                 column: L10n.setTimeCell("\(set.setNumber)"),
                 rangeMessage: L10n.valueRangeHint(
                     L10n.timeColumn,
@@ -274,6 +293,7 @@ private struct SetRow: View {
         default:
             NumberCell(
                 value: (writesTargets ? set.targetReps : set.actualReps).map(String.init),
+                isDone: isTicked,
                 placeholder: writesTargets ? nil : set.targetReps.map(String.init),
                 column: L10n.setRepsCell("\(set.setNumber)"),
                 isDecimal: false,
@@ -301,6 +321,7 @@ private struct SetRow: View {
 // shows what was asked for without claiming you did it.
 private struct NumberCell: View {
     let value: String?
+    var isDone = false
     let placeholder: String?
     let column: String
     let isDecimal: Bool
@@ -315,7 +336,7 @@ private struct NumberCell: View {
 
     var body: some View {
         if isReadOnly {
-            LoggedCell(value: value, placeholder: placeholder)
+            LoggedCell(value: value, placeholder: placeholder, isDone: isDone)
         } else {
             field
         }
@@ -369,6 +390,7 @@ private struct NumberCell: View {
 private struct DurationCell: View {
     let seconds: Int?
     let placeholderSeconds: Int?
+    var isDone = false
     let column: String
     let rangeMessage: String
     var isReadOnly = false
@@ -384,7 +406,8 @@ private struct DurationCell: View {
         if isReadOnly {
             LoggedCell(
                 value: seconds.map(SetFormatting.seconds),
-                placeholder: placeholderSeconds.map(SetFormatting.seconds)
+                placeholder: placeholderSeconds.map(SetFormatting.seconds),
+                isDone: isDone
             )
         } else {
             field
@@ -443,15 +466,17 @@ private struct DurationCell: View {
 }
 
 // A record shows what was logged and keeps the prescription muted behind it,
-// the way the field it stands in for reads.
+// the way the field it stands in for reads. A set ticked in the workout was
+// done at what it shows, typed or prescribed, so it reads in full.
 private struct LoggedCell: View {
     let value: String?
     let placeholder: String?
+    var isDone = false
 
     var body: some View {
         Text(value ?? placeholder ?? "")
-            .font(.body14)
-            .foregroundStyle(value == nil ? Color.onSurfaceMuted : Color.onSurface)
+            .font(isDone ? .labelLarge : .body14)
+            .foregroundStyle(value == nil && !isDone ? Color.onSurfaceMuted : Color.onSurface)
             .multilineTextAlignment(.center)
             .frame(minHeight: setRowHeight)
             .frame(maxWidth: .infinity)

@@ -219,11 +219,9 @@ struct TimerAlertsTests {
         #expect(alerts.scheduledEnd() == nil)
     }
 
-    // MARK: - A hold's own countdown
+    // MARK: - The app leaving the front
 
-    private func heldDay(
-        seconds: Int = 45, alerts: RecordingTimerAlerts
-    ) throws -> RoutineDetailModel {
+    private func restDay(rest seconds: Int, alerts: RecordingTimerAlerts) throws -> RoutineDetailModel {
         let store = TrainingStore(container: try TrainingStore.container(inMemory: true))
         let dependencies = AppDependencies(
             store: store, planGenerator: WeekPlanGenerator(), breadcrumbs: NoBreadcrumbs(),
@@ -235,12 +233,14 @@ struct TimerAlertsTests {
             userID: profile.id, weekNumber: 1, title: "Week 1", startDate: WorkoutWeek.startOfDay(),
             workoutDays: [
                 WorkoutDay(
-                    dayNumber: 1, title: "Core", duration: 5, exerciseCount: 1,
+                    dayNumber: 1, title: "Today", duration: 10, exerciseCount: 1,
                     exercises: [
                         WorkoutExercise(
-                            exerciseKey: "plank", name: "Plank", measure: .duration,
-                            sets: [ExerciseSet(setNumber: 1, targetSeconds: seconds)],
-                            durationMinutes: 1
+                            exerciseKey: "bent_over_row", name: "Rows", measure: .weightAndReps,
+                            sets: (1...2).map {
+                                ExerciseSet(setNumber: $0, targetReps: 10, targetWeightKg: 20)
+                            },
+                            durationMinutes: 5, restTime: seconds
                         )
                     ]
                 )
@@ -251,134 +251,48 @@ struct TimerAlertsTests {
         return model
     }
 
-    // A plank is held with the phone on the floor, and the screen goes dark
-    // long before a long hold is over.
-    @Test("Starting a hold hands its end to the lock screen")
-    func aStartedHoldIsScheduled() throws {
-        let alerts = RecordingTimerAlerts()
-        let model = try heldDay(alerts: alerts)
-
-        model.startTimer(for: model.state.routine.exercises[0])
-
-        #expect(alerts.scheduledEnd(.hold) == model.state.timer?.endsAt)
-        #expect(alerts.scheduledEnd(.rest) == nil)
-        model.stopTimer()
+    private func tickTheFirstSet(_ model: RoutineDetailModel) {
+        var set = model.state.routine.exercises[0].sets[0]
+        set.isCompleted = true
+        model.update(set, at: 1)
     }
-
-    // A hold that is paused is not one the lock screen should end.
-    @Test("Pausing a hold calls its alert off and resuming sets it for the new end")
-    func pausingAndResumingMoveTheAlert() throws {
-        let alerts = RecordingTimerAlerts()
-        let model = try heldDay(alerts: alerts)
-        model.startTimer(for: model.state.routine.exercises[0])
-
-        model.pauseTimer()
-        #expect(alerts.scheduledEnd(.hold) == nil)
-
-        model.resumeTimer()
-        #expect(alerts.scheduledEnd(.hold) == model.state.timer?.endsAt)
-        #expect(alerts.scheduledEnd(.hold) != nil)
-        model.stopTimer()
-    }
-
-    @Test("Stopping, resetting or ticking the set calls a hold's alert off")
-    func endingAHoldCallsItsAlertOff() throws {
-        let alerts = RecordingTimerAlerts()
-        let model = try heldDay(alerts: alerts)
-        let plank = model.state.routine.exercises[0]
-
-        model.startTimer(for: plank)
-        model.stopTimer()
-        #expect(alerts.scheduledEnd(.hold) == nil)
-
-        model.startTimer(for: plank)
-        model.resetTimer()
-        #expect(alerts.scheduledEnd(.hold) == nil)
-        model.stopTimer()
-
-        model.startTimer(for: plank)
-        var held = plank.sets[0]
-        held.isCompleted = true
-        model.update(held, at: plank.position)
-        #expect(alerts.scheduledEnd(.hold) == nil)
-        model.screenWentAway()
-    }
-
-    // A hold with no screen to come back to has nothing to announce, and one
-    // still running when the screen returns is handed over again.
-    @Test("A hold's alert leaves with the screen and comes back with it")
-    func aHoldsAlertFollowsTheScreen() throws {
-        let alerts = RecordingTimerAlerts()
-        let model = try heldDay(alerts: alerts)
-        model.startTimer(for: model.state.routine.exercises[0])
-
-        model.screenWentAway()
-        #expect(alerts.scheduledEnd(.hold) == nil)
-
-        model.screenCameBack(announcing: {})
-        #expect(alerts.scheduledEnd(.hold) == model.state.timer?.endsAt)
-        #expect(alerts.scheduledEnd(.hold) != nil)
-        model.stopTimer()
-    }
-
-    // Calling it off as the hold runs out would race the alert it is.
-    @Test("A hold that runs out leaves its alert to ring, and says so on screen")
-    func aHoldThatRunsOutLeavesItsAlert() async throws {
-        let alerts = RecordingTimerAlerts()
-        let model = try heldDay(seconds: 1, alerts: alerts)
-        var announced = 0
-        model.onTimerFinished = { announced += 1 }
-
-        model.startTimer(for: model.state.routine.exercises[0])
-        let calledOffBefore = alerts.timesCalledOff(.hold)
-        for _ in 0..<60 where model.state.timer?.isFinished != true {
-            try? await Task.sleep(for: .milliseconds(100))
-        }
-
-        #expect(model.state.timer?.isFinished == true)
-        #expect(announced == 1)
-        #expect(alerts.timesCalledOff(.hold) == calledOffBefore)
-    }
-
-    // MARK: - The app leaving the front
 
     // The phone locking, or another app opening, with the workout on screen.
     // The lock screen keeps what it was given, because saying the end from
-    // there is the whole point; and coming back, what ran out in between is
-    // shown as over without an alarm for something already said.
-    @Test("A hold the app was away for keeps its alert, is logged, and is not played back")
-    func aHoldTheAppWasAwayFor() async throws {
+    // there is the whole point; and coming back, a rest that ran out in between
+    // is over without an alarm for something already said.
+    @Test("A rest the app was away for keeps its alert and is not played back")
+    func aRestTheAppWasAwayFor() async throws {
         let alerts = RecordingTimerAlerts()
-        let model = try heldDay(seconds: 1, alerts: alerts)
+        let model = try restDay(rest: 1, alerts: alerts)
         var announced = 0
-        model.screenCameBack(announcing: { announced += 1 })
-        model.startTimer(for: model.state.routine.exercises[0])
+        model.screenCameBack(restOver: { announced += 1 })
+        tickTheFirstSet(model)
 
         model.appWentAway()
-        #expect(alerts.scheduledEnd(.hold) != nil)
+        #expect(alerts.scheduledEnd() != nil)
         try? await Task.sleep(for: .milliseconds(1300))
-        model.appCameBack(announcing: { announced += 1 })
+        model.appCameBack(restOver: { announced += 1 })
 
-        #expect(model.state.timer?.isFinished == true)
-        #expect(model.state.routine.exercises[0].sets[0].actualSeconds == 1)
+        #expect(model.state.rest == nil)
         #expect(announced == 0)
         model.screenWentAway()
     }
 
-    @Test("A hold still running when the app comes back carries on and says its own end")
-    func aHoldStillRunningCarriesOn() async throws {
+    @Test("A rest still running when the app comes back carries on and says its own end")
+    func aRestStillRunningCarriesOn() async throws {
         let alerts = RecordingTimerAlerts()
-        let model = try heldDay(seconds: 2, alerts: alerts)
+        let model = try restDay(rest: 2, alerts: alerts)
         var announced = 0
-        model.screenCameBack(announcing: { announced += 1 })
-        model.startTimer(for: model.state.routine.exercises[0])
+        model.screenCameBack(restOver: { announced += 1 })
+        tickTheFirstSet(model)
 
         model.appWentAway()
-        model.appCameBack(announcing: { announced += 1 })
-        #expect(model.state.timer?.isRunning == true)
-        #expect(alerts.scheduledEnd(.hold) != nil)
+        model.appCameBack(restOver: { announced += 1 })
+        #expect(model.state.rest != nil)
+        #expect(alerts.scheduledEnd() != nil)
 
-        for _ in 0..<80 where model.state.timer?.isFinished != true {
+        for _ in 0..<80 where model.state.rest != nil {
             try? await Task.sleep(for: .milliseconds(100))
         }
         #expect(announced == 1)
@@ -390,17 +304,17 @@ struct TimerAlertsTests {
     @Test("The app coming back does not wake a workout that is not on screen")
     func theAppComingBackLeavesAHiddenWorkoutAlone() throws {
         let alerts = RecordingTimerAlerts()
-        let model = try heldDay(seconds: 30, alerts: alerts)
+        let model = try restDay(rest: 30, alerts: alerts)
         var announced = 0
-        model.screenCameBack(announcing: { announced += 1 })
-        model.startTimer(for: model.state.routine.exercises[0])
+        model.screenCameBack(restOver: { announced += 1 })
+        tickTheFirstSet(model)
         model.screenWentAway()
-        #expect(alerts.scheduledEnd(.hold) == nil)
+        #expect(alerts.scheduledEnd() == nil)
 
         model.appWentAway()
-        model.appCameBack(announcing: { announced += 1 })
+        model.appCameBack(restOver: { announced += 1 })
 
-        #expect(alerts.scheduledEnd(.hold) == nil)
+        #expect(alerts.scheduledEnd() == nil)
         #expect(announced == 0)
     }
 
@@ -461,7 +375,7 @@ struct TimerAlertsTests {
 
         await planner.grant(.seen)
 
-        #expect(center.events == ["withdrawDelivered rest+hold"])
+        #expect(center.events == ["withdrawDelivered rest"])
     }
 
     // Leave is asked for the first time a rest runs, and a rest skipped while
@@ -480,7 +394,7 @@ struct TimerAlertsTests {
         }
         #expect(center.events == [
             "ask", "deliver rest", "withdrawPending rest", "withdrawDelivered rest",
-            "withdrawDelivered rest+hold"
+            "withdrawDelivered rest"
         ])
     }
 }

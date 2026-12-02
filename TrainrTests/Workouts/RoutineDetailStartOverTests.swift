@@ -72,7 +72,7 @@ struct RoutineDetailStartOverTests {
 
         #expect(try store.exercise(id: substituteID) == nil)
         #expect(reopened.state.routine.exercises.map(\.name) == generated.routine.exercises.map(\.name))
-        #expect(reopened.state.totalMinutes == generated.totalMinutes)
+        #expect(reopened.state.routine.totalMinutes == generated.routine.totalMinutes)
         #expect(reopened.state.routine.exercises.allSatisfy { !$0.isCompleted })
         #expect(reopened.state.outcome == nil)
     }

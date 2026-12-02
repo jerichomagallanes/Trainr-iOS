@@ -25,26 +25,24 @@ struct RoutineUiTests {
         )
     }
 
-    @Test("Ticking an exercise off logs the prescription onto blank sets")
-    func tickingLogsWhatWasAskedFor() {
-        let ticked = routine(sets: [set(1), set(2)]).toggleCompleted(at: 1)
-        let exercise = ticked.exercises[0]
+    // Every set of a movement ticked, one at a time, the way the screen does it.
+    private func tickingEverySet(of routine: RoutineUi, at position: Int) -> RoutineUi {
+        let sets = routine.exercises.first { $0.position == position }?.sets ?? []
+        return sets.reduce(routine) { current, set in
+            var ticked = set
+            ticked.isCompleted = true
+            return current.updating(ticked, at: position)
+        }
+    }
+
+    @Test("Logging the rest as prescribed writes the prescription onto blank sets")
+    func loggingAsPrescribedFillsWhatWasAskedFor() {
+        let logged = routine(sets: [set(1), set(2)]).completingAll()
+        let exercise = logged.exercises[0]
 
         #expect(exercise.isCompleted)
         #expect(exercise.sets.allSatisfy { $0.actualReps == 10 && $0.actualWeightKg == 20 })
         #expect(exercise.sets.allSatisfy { $0.isCompleted })
-    }
-
-    @Test("Un-ticking clears the marks and keeps the numbers")
-    func untickingKeepsWhatWasTyped() {
-        var typed = set(1)
-        typed.actualReps = 12
-        let ticked = routine(sets: [typed]).toggleCompleted(at: 1)
-        let untucked = ticked.toggleCompleted(at: 1)
-
-        #expect(!untucked.exercises[0].isCompleted)
-        #expect(untucked.exercises[0].sets[0].actualReps == 12)
-        #expect(!untucked.exercises[0].sets[0].isCompleted)
     }
 
     @Test("An exercise is finished exactly when its sets are")
@@ -106,7 +104,7 @@ struct RoutineUiTests {
         let start = routine(sets: [set(1)])
         #expect(start.totalMinutes == 15)
         #expect(start.completionPercentage == 0)
-        #expect(start.toggleCompleted(at: 1).completionPercentage == 50)
+        #expect(tickingEverySet(of: start, at: 1).completionPercentage == 50)
         #expect(start.completingAll().isComplete)
     }
 
@@ -129,23 +127,23 @@ struct RoutineUiTests {
         #expect(origins(start.updating(typed, at: 1)) == [.typed, .none])
     }
 
-    @Test("The checkmark confirms the targets it filled in")
-    func tickingConfirmsTheTarget() {
-        let ticked = routine(sets: [set(1), set(2)]).toggleCompleted(at: 1)
+    @Test("Logging as prescribed confirms the targets it filled in")
+    func loggingAsPrescribedConfirmsTheTarget() {
+        let logged = routine(sets: [set(1), set(2)]).completingAll()
 
-        #expect(origins(ticked) == [.confirmedTarget, .confirmedTarget])
+        #expect(origins(logged) == [.confirmedTarget, .confirmedTarget])
     }
 
-    @Test("A typed number keeps its origin through the checkmark")
-    func tickingLeavesATypedNumberTyped() {
+    @Test("A typed number keeps its origin when the rest is logged as prescribed")
+    func loggingAsPrescribedLeavesATypedNumberTyped() {
         let start = routine(sets: [set(1), set(2)])
         var typed = firstSet(start)
         typed.actualReps = 9
 
-        let ticked = start.updating(typed, at: 1).toggleCompleted(at: 1)
+        let logged = start.updating(typed, at: 1).completingAll()
 
-        #expect(origins(ticked) == [.typed, .confirmedTarget])
-        #expect(firstSet(ticked).actualReps == 9)
+        #expect(origins(logged) == [.typed, .confirmedTarget])
+        #expect(firstSet(logged).actualReps == 9)
     }
 
     @Test("Blanking every number leaves no origin")
@@ -159,19 +157,22 @@ struct RoutineUiTests {
         #expect(origins(blanked) == [.none, .none])
     }
 
-    @Test("Un-ticking and ticking again keeps the numbers and where they came from")
+    @Test("Un-ticking and ticking a set again keeps its numbers and where they came from")
     func cyclingTheCheckmarkKeepsTheOrigin() {
         let start = routine(sets: [set(1), set(2)])
         var typed = firstSet(start)
         typed.actualReps = 9
+        var ticked = typed
+        ticked.isCompleted = true
 
         let cycled = start.updating(typed, at: 1)
-            .toggleCompleted(at: 1)
-            .toggleCompleted(at: 1)
-            .toggleCompleted(at: 1)
+            .updating(ticked, at: 1)
+            .updating(typed, at: 1)
+            .updating(ticked, at: 1)
 
-        #expect(origins(cycled) == [.typed, .confirmedTarget])
+        #expect(origins(cycled) == [.typed, .none])
         #expect(firstSet(cycled).actualReps == 9)
+        #expect(firstSet(cycled).isCompleted)
     }
 
     @Test("Starting over clears every origin")
@@ -185,14 +186,14 @@ struct RoutineUiTests {
     func exerciseCountsFollowThePlannedSets() {
         var omitted = set(1)
         omitted.omittedBy = UUID()
-        let routine = RoutineUi(
+        let routine = tickingEverySet(of: RoutineUi(
             title: "Full Body",
             exercises: [
                 ExerciseUi(position: 1, name: "A", description: "", minutes: 5, sets: [set(1)]),
                 ExerciseUi(position: 2, name: "B", description: "", minutes: 5, sets: [omitted]),
                 ExerciseUi(position: 3, name: "C", description: "", minutes: 5, sets: [set(1)])
             ]
-        ).toggleCompleted(at: 1)
+        ), at: 1)
 
         #expect(routine.plannedExerciseCount == 2)
         #expect(routine.performedExerciseCount == 1)
@@ -229,110 +230,63 @@ struct RoutineUiTests {
         ))
     }
 
-    // MARK: - What a countdown may write
+    // MARK: - What the strip under the top bar counts
 
-    private func timedRoutine(sets: Int, seconds: Int = 60) -> RoutineUi {
-        RoutineUi(
-            title: "Cardio & Core",
+    private func tick(_ routine: RoutineUi, set number: Int, at position: Int) -> RoutineUi {
+        guard var set = routine.exercises.first(where: { $0.position == position })?
+            .sets.first(where: { $0.setNumber == number })
+        else { return routine }
+        set.isCompleted = true
+        return routine.updating(set, at: position)
+    }
+
+    @Test("The sets count what is ticked out of what is planned")
+    func theSetsCountTicksOutOfThePlan() {
+        let start = routine(sets: [set(1), set(2), set(3)])
+        #expect(start.plannedSetCount == 3)
+        #expect(start.tickedSetCount == 0)
+
+        let one = tick(start, set: 2, at: 1)
+        #expect(one.tickedSetCount == 1)
+        #expect(one.untickedSetCount == 2)
+    }
+
+    // Ticked with nothing typed is done as prescribed, so the prescription is
+    // what was lifted.
+    @Test("Volume is weight times reps over the ticked sets, typed or prescribed")
+    func volumeCountsTheTickedSets() {
+        var typed = set(2)
+        typed.actualWeightKg = 25
+        typed.actualReps = 8
+        let start = routine(sets: [set(1), typed, set(3)])
+
+        #expect(start.volumeKg == 0)
+        let ticked = tick(tick(start, set: 1, at: 1), set: 2, at: 1)
+        #expect(ticked.volumeKg == 20 * 10 + 25 * 8)
+    }
+
+    @Test("Sets with nothing to lift add no volume")
+    func unweightedSetsAddNoVolume() {
+        let bodyweight = RoutineUi(
+            title: "Core",
             exercises: [
                 ExerciseUi(
-                    position: 1, name: "Plank", description: "", minutes: 5, measure: .duration,
-                    sets: (1...sets).map { ExerciseSet(setNumber: $0, targetSeconds: seconds) }
+                    position: 1, name: "Push-up", description: "", minutes: 5, measure: .reps,
+                    sets: [ExerciseSet(setNumber: 1, targetReps: 12, isCompleted: true)]
+                ),
+                ExerciseUi(
+                    position: 2, name: "Plank", description: "", minutes: 5, measure: .duration,
+                    sets: [ExerciseSet(setNumber: 1, targetSeconds: 45, isCompleted: true)]
+                ),
+                ExerciseUi(
+                    position: 3, name: "Goblet Squat", description: "", minutes: 5,
+                    measure: .weightAndReps,
+                    sets: [ExerciseSet(setNumber: 1, targetReps: 10, isCompleted: true)]
                 )
             ]
         )
-    }
 
-    @Test("The time measured fills the one set it measured and ticks nothing")
-    func measuredTimeFillsOneSet() throws {
-        let logged = timedRoutine(sets: 1, seconds: 300)
-            .loggingMeasuredSeconds(240, onSet: 1, at: 1)
-
-        let exercise = try #require(logged.exercises.first)
-        let set = try #require(exercise.sets.first)
-        #expect(set.actualSeconds == 240)
-        #expect(set.targetSeconds == 300)
-        #expect(set.actualReps == nil)
-        #expect(set.actualWeightKg == nil)
-        #expect(!set.isCompleted)
-        #expect(!exercise.isCompleted)
-        #expect(set.actualOrigin == .measured)
-    }
-
-    // One countdown ran, so it is evidence for the one set it timed and for
-    // none of the others.
-    @Test("On an exercise of several sets only the set that was timed is filled")
-    func onlyTheTimedSetIsFilled() throws {
-        let logged = timedRoutine(sets: 3).loggingMeasuredSeconds(60, onSet: 2, at: 1)
-
-        #expect(try #require(logged.exercises.first).sets.map(\.actualSeconds) == [nil, 60, nil])
-    }
-
-    // What the countdown times is the next hold still to do: not one already
-    // held or ticked, and nothing at all once every set is done.
-    @Test("The set a countdown times is the next one still to hold")
-    func theMeasuredSetIsTheNextHold() throws {
-        let fresh = timedRoutine(sets: 3)
-        #expect(fresh.exercises.first?.measuredSet?.setNumber == 1)
-
-        let firstHeld = fresh.loggingMeasuredSeconds(60, onSet: 1, at: 1)
-        #expect(firstHeld.exercises.first?.measuredSet?.setNumber == 2)
-
-        var allDone = fresh
-        for set in try #require(fresh.exercises.first).sets {
-            var ticked = set
-            ticked.isCompleted = true
-            allDone = allDone.updating(ticked, at: 1)
-        }
-        #expect(allDone.exercises.first?.measuredSet == nil)
-    }
-
-    // The pause between sets of a movement counted in reps is the rest's to
-    // count, so there is no hold on it for a second clock to time.
-    @Test("A movement counted in reps has no hold to time")
-    func repsHaveNoHoldToTime() {
-        #expect(routine(sets: [set(1), set(2)]).exercises.allSatisfy { $0.measuredSet == nil })
-    }
-
-    // There is nothing to count down from, so it is counted up instead: it is
-    // still a hold, and still the next one to time.
-    @Test("A hold that does not say how long is still the next one to time")
-    func anOpenHoldIsStillTheNextToTime() {
-        var open = timedRoutine(sets: 2)
-        open.exercises[0].sets = open.exercises[0].sets.map { set in
-            var blank = set
-            blank.targetSeconds = nil
-            return blank
-        }
-
-        #expect(open.exercises[0].measuredSet?.setNumber == 1)
-        #expect(open.exercises[0].measuredSet?.targetSeconds == nil)
-    }
-
-    @Test("A set already timed is not overwritten")
-    func anAlreadyTimedSetIsKept() {
-        let logged = timedRoutine(sets: 1).loggingMeasuredSeconds(240, onSet: 1, at: 1)
-
-        #expect(logged.loggingMeasuredSeconds(90, onSet: 1, at: 1) == logged)
-    }
-
-    // Ticking is the person saying the set is done; a countdown ending after
-    // that may not write a number onto it.
-    @Test("A set already ticked is not filled by the timer")
-    func aTickedSetIsNotFilled() throws {
-        let start = timedRoutine(sets: 1)
-        var ticked = try #require(start.exercises.first?.sets.first)
-        ticked.isCompleted = true
-        let marked = start.updating(ticked, at: 1)
-
-        #expect(marked.loggingMeasuredSeconds(240, onSet: 1, at: 1) == marked)
-    }
-
-    @Test("An exercise counted in reps is never filled by the timer")
-    func repsAreNeverFilledByTheTimer() {
-        let start = routine(sets: [set(1), set(2)])
-
-        #expect(start.loggingMeasuredSeconds(240, onSet: 1, at: 1) == start)
-        #expect(start.loggingMeasuredSeconds(240, onSet: 1, at: 2) == start)
+        #expect(bodyweight.volumeKg == 0)
+        #expect(bodyweight.tickedSetCount == 3)
     }
 }

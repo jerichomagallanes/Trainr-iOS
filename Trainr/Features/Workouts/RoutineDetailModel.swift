@@ -1,10 +1,9 @@
 import Foundation
 import Observation
 
-// One session is one model: what a set can do, the two countdowns and what is
-// written when. Split across files it would have to open its state to all of
+// One session is one model: what a set can do, the rest between sets and what
+// is written when. Split across files it would have to open its state to all of
 // them, which is worse than a long file.
-// swiftlint:disable file_length
 
 @Observable
 final class RoutineDetailModel {
@@ -21,13 +20,11 @@ final class RoutineDetailModel {
     private let requestedWeekNumber: Int?
     private let wallClock: WallClock
 
-    // The end of a countdown is the only thing the screen has to announce, and a
+    // The end of a rest is the only thing the screen has to announce, and a
     // screen that was away for it has nothing to catch up on, so it is dropped
     // rather than kept until somebody asks.
-    @ObservationIgnored var onTimerFinished: (() -> Void)?
     @ObservationIgnored var onRestFinished: (() -> Void)?
 
-    private var ticker: Task<Void, Never>?
     private let restClock: RestClock
     // Whether the workout is the screen being looked at, apart from whether
     // the app is: only then is the app coming and going any of its business.
@@ -51,7 +48,7 @@ final class RoutineDetailModel {
     }
 
     // Re-reads the stored day without losing what the screen is doing: the
-    // timer, the open tutorial and the scroll request all survive. The date is
+    // rest, the open exercise page and the scroll request all survive. The date is
     // read again with it, so a screen left open past the end of its week stops
     // being writable rather than keeping the answer it loaded with.
     func load() {
@@ -91,10 +88,7 @@ final class RoutineDetailModel {
             previousByKey: previousByKey, catalog: dependencies.catalog, injuries: profile.injuries,
             user: profile
         )
-        state.equipment = day.derivedEquipment(dependencies.catalog)
-        state.totalMinutes = day.remainingMinutes(profile, dependencies.catalog)
         let weekStart = week.weekStartDate()
-        state.date = WorkoutWeek.date(of: day.dayNumber, startingFrom: weekStart)
         state.isReadOnly = WorkoutWeek.hasEnded(weekStartingAt: weekStart, now: wallClock.now())
         refreshSession()
         // "Day 2", not day 3: the design counts workout days, not weekdays.
@@ -108,13 +102,16 @@ final class RoutineDetailModel {
         }
         // The note belongs to one undo, not to whatever the day shows next.
         state.undoKeptSets = nil
-        dropTimerIfReplaced()
         // A rest outlives a reload, but not the movement it followed.
         if let rest = state.rest,
            !state.routine.exercises.contains(where: { $0.exerciseID == rest.exerciseID }) {
             restClock.cancel()
         }
-        dropTutorialsIfReplaced()
+        // An exercise page outlives a reload only while its movement is still
+        // in the day: an adjustment can take it out.
+        if let key = state.detailKey, !state.routine.exercises.contains(where: { $0.exerciseKey == key }) {
+            state.detailKey = nil
+        }
         state.isLoaded = true
     }
 
@@ -139,27 +136,26 @@ final class RoutineDetailModel {
         state.isPickingExercise = false
     }
 
-    // "Show me how" is the existing tutorial on the card, not a new screen.
+    // "Show me how" is the exercise's own page: its how-to, its video and what
+    // was done with it before. Tapping the name opens the same page.
     func showHowTo(at position: Int) {
-        guard let exercise = state.routine.exercises.first(where: { $0.position == position })
+        guard let exercise = state.routine.exercises.first(where: { $0.position == position }),
+              !exercise.exerciseKey.isEmpty
         else { return }
-        state.isShowingAdjustSheet = false
-        state.isPickingExercise = false
-        let opened = ExpandedTutorialUi(position: position, exerciseID: exercise.exerciseID)
-        if exercise.steps.isEmpty {
-            state.expandedVideo = opened
-        } else {
-            state.expandedHowTo = opened
-        }
-        state.scrollToPosition = position
+        showHowTo(key: exercise.exerciseKey)
     }
 
     // The key, not the position: a replaced exercise is a new row whose place
     // in the day only the stored plan knows.
     func showHowTo(key: String) {
-        guard let index = storedDay?.visibleExercises.firstIndex(where: { $0.exerciseKey == key })
-        else { return }
-        showHowTo(at: index + 1)
+        guard state.routine.exercises.contains(where: { $0.exerciseKey == key }) else { return }
+        state.isShowingAdjustSheet = false
+        state.isPickingExercise = false
+        state.detailKey = key
+    }
+
+    func dismissDetail() {
+        state.detailKey = nil
     }
 
     func scrolled() {
@@ -180,33 +176,14 @@ final class RoutineDetailModel {
 
     // MARK: - Editing
 
-    func toggleExercise(at position: Int) {
-        guard !state.isReadOnly else { return }
-        reopen()
-        let routine = state.routine.toggleCompleted(at: position)
-        let nowCompleted = routine.exercises.contains { $0.position == position && $0.isCompleted }
-
-        state.routine = routine
-        if nowCompleted {
-            clearTimer(at: position)
-            beginSession()
-        } else {
-            endSessionIfNothingIsDone()
-        }
-        persistExercise(at: position, completed: nowCompleted)
-    }
-
     func update(_ set: ExerciseSet, at position: Int) {
         guard !state.isReadOnly else { return }
         let was = completion(at: position)
         let wasTicked = isTicked(setNumber: set.setNumber, at: position)
         if set.isCompleted != wasTicked { reopen() }
-        let set = set.isCompleted && wasTicked == false ? withTheTimeItWasHeldFor(set, at: position) : set
         state.routine = state.routine.updating(set, at: position)
         reconcileCompletion(at: position, was: was)
         if set.isCompleted, wasTicked == false {
-            // Ticking the set being held is the end of the hold.
-            clearTimer(at: position, holding: set.setNumber)
             beginSession()
             follow(
                 state.routine.afterTicking(set.setNumber, at: position),
@@ -260,16 +237,14 @@ final class RoutineDetailModel {
 
     func completeRoutine() {
         guard !state.isReadOnly else { return }
-        cancelTick()
         restClock.cancel()
         beginSession()
         state.routine = state.routine.completingAll()
-        state.timer = nil
         persistEveryExercise(completed: true)
         reopen()
 
         guard let day = storedDay else { return }
-        let planned = plannedSetCount()
+        let planned = state.routine.plannedSetCount
         // Stamped now rather than from the day: completedAt is kept from the
         // first time the day closed, which can be well before this finish.
         let outcome = SessionOutcome(
@@ -281,27 +256,17 @@ final class RoutineDetailModel {
 
     // MARK: - Finishing early
 
-    func askToFinishEarly() {
-        guard !state.isReadOnly else { return }
-        state.isConfirmingFinishEarly = true
+    // The save failed and the person was told; the next Finish asks again.
+    func dismissSaveFailure() {
         state.saveFailed = false
     }
-
-    func keepTraining() {
-        state.isConfirmingFinishEarly = false
-        state.saveFailed = false
-    }
-
-    func retryFinishEarly() { finishEarly() }
 
     // Saves what was logged and nothing more: no set is filled and no exercise
     // is ticked, so the record reads back as the work actually done.
     func finishEarly() {
         // A burst of taps saves once: the event stands until the view has left.
         guard !state.isReadOnly, pendingSavedEvent == nil else { return }
-        cancelTick()
         restClock.cancel()
-        state.timer = nil
         guard let day = storedDay else { return }
 
         let now = wallClock.now()
@@ -332,7 +297,6 @@ final class RoutineDetailModel {
         storedDay = finished
         refreshSession()
         state.outcome = outcome
-        state.isConfirmingFinishEarly = false
         state.saveFailed = false
         pendingSavedEvent = SessionSavedEvent(
             dayNumber: state.dayNumber,
@@ -350,19 +314,13 @@ final class RoutineDetailModel {
         dependencies.attempt("saveOutcome", { try dependencies.store.saveOutcome(outcome) }) != nil
     }
 
-    private func plannedSetCount() -> Int {
-        state.routine.exercises.flatMap(\.sets).count(where: { $0.omittedBy == nil })
-    }
-
     // The day's status follows from its exercises, so persistDayStatus moves it
     // back out of completed without being told to.
     func clearProgress() {
         guard !state.isReadOnly else { return }
         reopen(anyOutcome: true)
-        cancelTick()
         restClock.cancel()
         state.routine = state.routine.clearingProgress()
-        state.timer = nil
         // Starting over is not having started: the session clock goes with the ticks.
         storedDay?.startedAt = nil
         persistEveryExercise(completed: false)
@@ -370,16 +328,6 @@ final class RoutineDetailModel {
               dependencies.adjustments.withdrawUndoneSubstitutes(dayID: day.id) > 0
         else { return }
         load()
-    }
-
-    func toggleVideo(at position: Int) {
-        state.expandedVideo = .toggling(state.expandedVideo, at: position, among: state.routine.exercises)
-    }
-
-    // Kept apart from the video: collapsing the section should not also lose
-    // the player someone left open inside it.
-    func toggleHowTo(at position: Int) {
-        state.expandedHowTo = .toggling(state.expandedHowTo, at: position, among: state.routine.exercises)
     }
 
     // MARK: - Rest
@@ -403,129 +351,31 @@ final class RoutineDetailModel {
 
     func extendRest() { restClock.extend(by: Self.restStepSeconds) }
 
+    func shortenRest() { restClock.shorten(by: Self.restStepSeconds) }
+
+    // The rest after this movement's sets, changed on the workout itself. It
+    // is the stored rest the editor changes too, so the plan's minutes and the
+    // next tick both follow it. A rest already counting keeps its own length.
+    func setRest(_ seconds: Int, at position: Int) {
+        guard !state.isReadOnly, var day = storedDay, let index = storedIndex(at: position),
+              var exercise = storedExercise(at: position)
+        else { return }
+        let rest = max(seconds, 0)
+        exercise.restTime = rest
+        day.exercises[index] = exercise
+        storedDay = day
+        state.routine.exercises = state.routine.exercises.map { shown in
+            guard shown.position == position else { return shown }
+            var changed = shown
+            changed.restSeconds = rest
+            return changed
+        }
+        dependencies.attempt("updateExercise", { try dependencies.store.updateExercise(exercise) })
+    }
+
     func restTick(at now: Date) -> Bool { restClock.tick(at: now) }
 
     static let restStepSeconds = 15
-
-    // MARK: - Timer
-
-    // A timer times one hold: the next set of a movement measured in time. A
-    // set that says how long is counted down for as long as it asks; one that
-    // does not is counted up until it is stopped, and what it was held for is
-    // what gets logged. A movement counted in reps has nothing to time. The
-    // pause between its sets is the rest's to count, and a second clock
-    // running over the same minutes would only be one more thing to read.
-    func startTimer(for exercise: ExerciseUi) {
-        guard !state.isReadOnly, let hold = exercise.measuredSet else { return }
-        cancelTick()
-        // Starting a movement's own countdown is starting the movement, and
-        // the rest before it is over.
-        restClock.cancel()
-        beginSession()
-        if let seconds = hold.targetSeconds, seconds > 0 {
-            state.timer = .running(
-                position: exercise.position, exerciseID: exercise.exerciseID,
-                setNumber: hold.setNumber, totalSeconds: seconds, from: Date()
-            )
-        } else {
-            state.timer = .countingUp(
-                position: exercise.position, exerciseID: exercise.exerciseID,
-                setNumber: hold.setNumber, from: Date()
-            )
-        }
-        startTicking()
-    }
-
-    func pauseTimer() {
-        cancelTick()
-        state.timer?.pause(at: Date())
-    }
-
-    func resumeTimer() {
-        guard state.timer?.isFinished == false else { return }
-        cancelTick()
-        state.timer?.resume(at: Date())
-        startTicking()
-    }
-
-    // Stopping a countdown is giving it up: nothing was measured to its end.
-    // Stopping a hold that was being counted up is the measurement itself, so
-    // what it was held for is written to its set.
-    func stopTimer() {
-        cancelTick()
-        logTheOpenHold()
-        state.timer = nil
-        endSessionIfNothingIsDone()
-    }
-
-    func resetTimer() {
-        cancelTick()
-        state.timer?.reset()
-    }
-
-    // Weak on purpose: there is no deinit to cancel from, because a deinit
-    // cannot touch main-actor state.
-    //
-    // The app stops counting when it is suspended, so the end of the hold is
-    // handed to the system as well, for the lock screen to say.
-    private func startTicking() {
-        if let end = state.timer?.endsAt {
-            dependencies.timerAlerts.schedule(.hold, endingAt: end)
-        }
-        ticker = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(1))
-                if Task.isCancelled { return }
-                guard let self, self.tick() else { return }
-            }
-        }
-    }
-
-    private func tick() -> Bool {
-        guard var timer = state.timer else { return false }
-        let now = Date()
-        if timer.advance(to: now) {
-            state.timer = timer
-            return true
-        }
-        // Nothing ends an open hold but the person: one left running for an
-        // hour only stops being counted.
-        if timer.countsUp {
-            timer.pause(at: now)
-            state.timer = timer
-            return false
-        }
-        finish(timer)
-        return false
-    }
-
-    // Running out ends the countdown and says so. It ticks nothing and never
-    // writes a rep or a weight; the one number it may leave is the time it
-    // measured, on a set that is itself a span of time.
-    private func finish(_ timer: ExerciseTimerUi) {
-        state.routine = state.routine.loggingMeasuredSeconds(
-            timer.totalSeconds, onSet: timer.setNumber, at: timer.position
-        )
-        var ended = timer
-        ended.finish()
-        state.timer = ended
-        persistFilledSets(at: [timer.position])
-        onTimerFinished?()
-    }
-
-    // Whatever stops the count calls its alert off with it: a hold that is
-    // paused, stopped or replaced, or whose screen has gone, is not one the
-    // lock screen should end. Only running out leaves the alert alone,
-    // because that alert is ringing.
-    private func cancelTick() {
-        stopCounting()
-        dependencies.timerAlerts.cancel(.hold)
-    }
-
-    private func stopCounting() {
-        ticker?.cancel()
-        ticker = nil
-    }
 
     // Finishing the last outstanding day ends the week, not just the day.
     static func completesTheWeek(_ counted: [Bool], dayNumber: Int) -> Bool {
@@ -540,35 +390,23 @@ final class RoutineDetailModel {
 extension RoutineDetailModel {
 
     // The model outlives the view, held as @State until SwiftUI drops the
-    // destination, so without this the loop keeps ticking and writing for a
-    // screen nobody is looking at. The alerts go with the screen too: a
-    // countdown with no screen to come back to has nothing to announce.
+    // destination, so without this the rest keeps counting for a screen nobody
+    // is looking at. Its alert goes with the screen too: a rest with no screen
+    // to come back to has nothing to announce.
     func screenWentAway() {
         isOnScreen = false
-        cancelTick()
         restClock.pause()
-        onTimerFinished = nil
         onRestFinished = nil
     }
 
-    // The countdown is held as an end time, so coming back reads the clock
-    // rather than carrying on from the second the screen left on: one that ran
-    // out while away is finished here, not frozen under a running label. The
-    // handler is restored after that catch-up tick, so an end nobody could see
-    // is shown rather than played back as an alarm.
-    func screenCameBack(
-        announcing announce: @escaping () -> Void, restOver: @escaping () -> Void = {}
-    ) {
+    // The rest is held as an end time, so coming back reads the clock rather
+    // than carrying on from the second the screen left on: one that ran out
+    // while away is simply over. The handler is restored after that catch-up,
+    // so an end nobody could see is not played back as an alarm.
+    func screenCameBack(restOver: @escaping () -> Void = {}) {
         isOnScreen = true
-        defer {
-            onTimerFinished = announce
-            onRestFinished = restOver
-        }
         restClock.resume()
-        guard state.timer?.isRunning == true else { return }
-        cancelTick()
-        guard tick() else { return }
-        startTicking()
+        onRestFinished = restOver
     }
 
     // The app left the front with this screen on it: the phone was locked, or
@@ -578,60 +416,21 @@ extension RoutineDetailModel {
     // front for.
     func appWentAway() {
         guard isOnScreen else { return }
-        stopCounting()
         restClock.suspend()
-        onTimerFinished = nil
         onRestFinished = nil
     }
 
-    // And came back: whatever ran out in between is shown as over, in silence,
-    // and what is still running carries on counting.
-    func appCameBack(
-        announcing announce: @escaping () -> Void, restOver: @escaping () -> Void = {}
-    ) {
+    // And came back: a rest that ran out in between is over, in silence, and
+    // one still running carries on counting.
+    func appCameBack(restOver: @escaping () -> Void = {}) {
         guard isOnScreen else { return }
-        screenCameBack(announcing: announce, restOver: restOver)
+        screenCameBack(restOver: restOver)
     }
 }
 
 // MARK: - Persistence
 
 private extension RoutineDetailModel {
-
-    // The timer outlives a reload, but only on its own exercise: an adjustment
-    // can leave a different movement where it was started, and a hold must
-    // never be logged against a set nobody did.
-    func dropTimerIfReplaced() {
-        guard let timer = state.timer,
-              state.routine.exercises.first(where: { $0.position == timer.position })?
-                .exerciseID != timer.exerciseID
-        else { return }
-        cancelTick()
-        state.timer = nil
-    }
-
-    // A tutorial outlives a reload on the same terms as the timer: only on its
-    // own exercise. Undo does not say what the person wanted to watch, so a
-    // player left over a replaced movement is closed rather than swapped.
-    func dropTutorialsIfReplaced() {
-        let exercises = state.routine.exercises
-        if state.expandedVideo?.stillBelongs(among: exercises) == false { state.expandedVideo = nil }
-        if state.expandedHowTo?.stillBelongs(among: exercises) == false { state.expandedHowTo = nil }
-    }
-
-    // A completed exercise draws no timer, and a control that is gone must not
-    // leave the countdown it drove running. Dropping it logs nothing: only
-    // finish(_:) leaves the span it measured.
-    //
-    // With a set named, only the countdown of that set goes: a hold under way
-    // is not ended by ticking a set done before it.
-    func clearTimer(at position: Int, holding setNumber: Int? = nil) {
-        guard let timer = state.timer, timer.position == position,
-              setNumber == nil || timer.setNumber == setNumber
-        else { return }
-        cancelTick()
-        state.timer = nil
-    }
 
     func exerciseID(at position: Int) -> UUID? {
         state.routine.exercises.first { $0.position == position }?.exerciseID
@@ -663,7 +462,6 @@ private extension RoutineDetailModel {
     // at once.
     func reconcileCompletion(at position: Int, was: Bool?) {
         guard let now = completion(at: position), now != was else { return }
-        if now { clearTimer(at: position) }
         persistExercise(at: position, completed: now)
     }
 
@@ -749,36 +547,6 @@ private extension RoutineDetailModel {
         refreshSession()
     }
 
-    // MARK: - An open hold
-
-    // What the watch read is written to the set it was timing, if it read
-    // anything.
-    func logTheOpenHold() {
-        guard let timer = state.timer, timer.countsUp else { return }
-        let held = timer.elapsed(at: Date())
-        guard held > 0 else { return }
-        state.routine = state.routine.loggingMeasuredSeconds(
-            held, onSet: timer.setNumber, at: timer.position
-        )
-        persistFilledSets(at: [timer.position])
-    }
-
-    // Ticking a set while its hold is still being counted up is stopping the
-    // watch: what it read is what was held, unless a time was typed instead.
-    func withTheTimeItWasHeldFor(_ set: ExerciseSet, at position: Int) -> ExerciseSet {
-        guard let timer = state.timer, timer.countsUp, timer.position == position,
-              timer.setNumber == set.setNumber, set.actualSeconds == nil
-        else { return set }
-        logTheOpenHold()
-        guard let held = state.routine.exercises.first(where: { $0.position == position })?
-            .sets.first(where: { $0.setNumber == set.setNumber })
-        else { return set }
-        var ticked = set
-        ticked.actualSeconds = held.actualSeconds
-        ticked.actualOrigin = held.actualOrigin
-        return ticked
-    }
-
     // MARK: - The session clock
 
     // The clock starts with the first thing done and is not restarted by the
@@ -801,7 +569,7 @@ private extension RoutineDetailModel {
 
     // Taking back the only thing done is not having started.
     func endSessionIfNothingIsDone() {
-        guard var day = storedDay, day.startedAt != nil, state.timer == nil else { return }
+        guard var day = storedDay, day.startedAt != nil else { return }
         let somethingIsDone = state.routine.exercises.contains { exercise in
             exercise.isCompleted || exercise.sets.contains(where: \.isCompleted)
         }

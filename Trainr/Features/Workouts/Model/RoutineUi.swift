@@ -25,27 +25,27 @@ nonisolated struct RoutineUi: Equatable, Sendable {
         exercises.contains { !$0.isOmitted && !$0.isPerformed }
     }
 
-    func toggleCompleted(at position: Int) -> RoutineUi {
-        mapping(position) { $0.isCompleted ? $0.notLogged() : $0.loggedAsPrescribed() }
+    // What the strip under the top bar counts. The sets here are today's: the
+    // ones an adjustment omitted never reach the screen.
+    var plannedSetCount: Int { exercises.reduce(0) { $0 + $1.sets.count } }
+
+    var tickedSetCount: Int {
+        exercises.reduce(0) { $0 + $1.sets.count(where: \.isCompleted) }
     }
 
-    // The timer measured one span of time, so it may fill the one set that span
-    // was: never another set, never a rep or a weight, and it ticks nothing. A
-    // set held or ticked in the meantime keeps what it was given.
-    func loggingMeasuredSeconds(
-        _ seconds: Int, onSet setNumber: Int, at position: Int
-    ) -> RoutineUi {
-        mapping(position) { exercise in
-            guard exercise.measure == .duration else { return exercise }
-            var logged = exercise
-            logged.sets = exercise.sets.map { set in
-                guard set.setNumber == setNumber, set.isStillToHold else { return set }
-                var filled = set
-                filled.actualSeconds = seconds
-                filled.actualOrigin = .measured
-                return filled
+    var untickedSetCount: Int { plannedSetCount - tickedSetCount }
+
+    // Weight times reps over the ticked sets, in kilograms. A set ticked with
+    // nothing typed was done as prescribed, so the prescription stands in for
+    // the numbers it was done at. Sets with no weight lift none.
+    var volumeKg: Double {
+        exercises.filter { $0.measure == .weightAndReps }.reduce(0) { total, exercise in
+            exercise.sets.filter(\.isCompleted).reduce(total) { sum, set in
+                guard let weight = set.actualWeightKg ?? set.targetWeightKg,
+                      let reps = set.actualReps ?? set.targetReps
+                else { return sum }
+                return sum + weight * Double(reps)
             }
-            return logged
         }
     }
 
@@ -190,19 +190,6 @@ private nonisolated extension ExerciseUi {
             return done
         }
         return logged
-    }
-
-    // The marks clear and the numbers keep both their values and their origin:
-    // dropping the origin would relabel a hand-typed log on the next write.
-    func notLogged() -> ExerciseUi {
-        var open = self
-        open.isCompleted = false
-        open.sets = sets.map { set in
-            var unticked = set
-            unticked.isCompleted = false
-            return unticked
-        }
-        return open
     }
 
     // Called by every set edit, so an exercise and its sets can never disagree.

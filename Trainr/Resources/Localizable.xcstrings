@@ -1555,6 +1555,50 @@
         }
       }
     },
+    "discard": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard"
+          }
+        }
+      }
+    },
+    "discard_workout": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard workout"
+          }
+        }
+      }
+    },
+    "discard_workout_message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every set you ticked and every number you typed is cleared. The workout stays as it was planned."
+          }
+        }
+      }
+    },
+    "discard_workout_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard this workout?"
+          }
+        }
+      }
+    },
     "done": {
       "extractionState": "manual",
       "localizations": {
@@ -2139,24 +2183,13 @@
         }
       }
     },
-    "exercise_complete": {
+    "exercise_more_description": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Exercise complete"
-          }
-        }
-      }
-    },
-    "exercise_in_progress": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Exercise in progress…"
+            "value": "More for %1$@"
           }
         }
       }
@@ -2234,39 +2267,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Use this instead"
-          }
-        }
-      }
-    },
-    "exercises_completed_of_format": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%#@count@"
-          },
-          "substitutions": {
-            "count": {
-              "argNum": 2,
-              "formatSpecifier": "lld",
-              "variations": {
-                "plural": {
-                  "one": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "%1$lld of %2$lld exercise completed"
-                    }
-                  },
-                  "other": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "%1$lld of %2$lld exercises completed"
-                    }
-                  }
-                }
-              }
-            }
           }
         }
       }
@@ -2481,6 +2481,17 @@
         }
       }
     },
+    "finish": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish"
+          }
+        }
+      }
+    },
     "finish_early": {
       "extractionState": "manual",
       "localizations": {
@@ -2488,28 +2499,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Save what I've done"
-          }
-        }
-      }
-    },
-    "finish_early_card_message": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unchecked sets stay unperformed. Your logged work is kept."
-          }
-        }
-      }
-    },
-    "finish_early_card_title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save only what you performed"
           }
         }
       }
@@ -2525,24 +2514,58 @@
         }
       }
     },
-    "finish_early_hint": {
+    "finish_log_as_prescribed": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No need to make up the remaining sets right now."
+            "value": "Log them as prescribed"
           }
         }
       }
     },
-    "finish_early_title": {
+    "finish_save_ticked": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save what you've done?"
+            "value": "Save only what I ticked"
+          }
+        }
+      }
+    },
+    "finish_unticked_message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log them at their prescribed numbers, or save only the sets you ticked."
+          }
+        }
+      }
+    },
+    "finish_unticked_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld set isn't ticked"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sets aren't ticked"
+                }
+              }
+            }
           }
         }
       }
@@ -3108,17 +3131,6 @@
         }
       }
     },
-    "hide_how_to_perform": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide how to perform"
-          }
-        }
-      }
-    },
     "hide_video_tutorial": {
       "extractionState": "manual",
       "localizations": {
@@ -3137,28 +3149,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hip Problems"
-          }
-        }
-      }
-    },
-    "hold_over_body": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tick the set when you're done."
-          }
-        }
-      }
-    },
-    "hold_over_title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Time is up"
           }
         }
       }
@@ -3423,17 +3413,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Limitations"
-          }
-        }
-      }
-    },
-    "log_whole_session_hint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Every remaining set is saved at its prescribed numbers, as if done."
           }
         }
       }
@@ -4362,17 +4341,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Partly done"
-          }
-        }
-      }
-    },
-    "pause_timer": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pause"
           }
         }
       }
@@ -6474,17 +6442,6 @@
         }
       }
     },
-    "reset_timer": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reset"
-          }
-        }
-      }
-    },
     "rest_add_time": {
       "extractionState": "manual",
       "localizations": {
@@ -6525,6 +6482,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rest between sets: %1$@. Change."
+          }
+        }
+      }
+    },
+    "rest_chip_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rest: %1$@"
           }
         }
       }
@@ -6639,13 +6607,24 @@
         }
       }
     },
-    "rest_title": {
+    "rest_subtract_time": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rest"
+            "value": "−15 s"
+          }
+        }
+      }
+    },
+    "rest_subtract_time_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take 15 seconds off the rest"
           }
         }
       }
@@ -6657,17 +6636,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "· Restore remaining plan"
-          }
-        }
-      }
-    },
-    "resume_timer": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Resume"
           }
         }
       }
@@ -7280,17 +7248,6 @@
         }
       }
     },
-    "slide_to_complete_routine": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "SLIDE TO LOG THE WHOLE SESSION"
-          }
-        }
-      }
-    },
     "start_next_workout": {
       "extractionState": "manual",
       "localizations": {
@@ -7298,28 +7255,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "START NEXT WORKOUT"
-          }
-        }
-      }
-    },
-    "start_over": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Start over"
-          }
-        }
-      }
-    },
-    "start_timer": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Start timer"
           }
         }
       }
@@ -7335,35 +7270,35 @@
         }
       }
     },
-    "start_workout_over": {
+    "stat_duration": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start this workout over"
+            "value": "Duration"
           }
         }
       }
     },
-    "start_workout_over_message": {
+    "stat_sets": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your logged sets and reps will be cleared. The workout itself stays exactly as it was planned."
+            "value": "Sets"
           }
         }
       }
     },
-    "start_workout_over_title": {
+    "stat_volume": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start this workout over?"
+            "value": "Volume"
           }
         }
       }
@@ -7375,17 +7310,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "In Progress"
-          }
-        }
-      }
-    },
-    "stop_timer": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stop"
           }
         }
       }
@@ -7518,50 +7442,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Time for the whole workout"
-          }
-        }
-      }
-    },
-    "timer_elapsed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Time held: %1$@"
-          }
-        }
-      }
-    },
-    "timer_finished": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Time is up. Tick the set when you are done."
-          }
-        }
-      }
-    },
-    "timer_paused": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Timer paused"
-          }
-        }
-      }
-    },
-    "timer_remaining": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Time left: %1$@"
           }
         }
       }
@@ -7960,6 +7840,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "View Weekly Progress"
+          }
+        }
+      }
+    },
+    "volume_kg_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ kg"
+          }
+        }
+      }
+    },
+    "volume_lb_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ lb"
           }
         }
       }

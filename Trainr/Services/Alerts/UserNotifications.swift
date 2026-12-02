@@ -62,21 +62,18 @@ nonisolated struct UserNotifications: TimerNotificationCenter {
     static func identifier(of countdown: Countdown) -> String {
         switch countdown {
         case .rest: "rest-over"
-        case .hold: "hold-over"
         }
     }
 
     private static func title(of countdown: Countdown) -> String {
         switch countdown {
         case .rest: L10n.restOverTitle
-        case .hold: L10n.holdOverTitle
         }
     }
 
     private static func body(of countdown: Countdown) -> String {
         switch countdown {
         case .rest: L10n.restOverBody
-        case .hold: L10n.holdOverBody
         }
     }
 }
