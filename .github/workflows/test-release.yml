@@ -24,7 +24,7 @@ permissions:
 jobs:
   testflight:
     name: Build and upload to TestFlight
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       # workflow_dispatch can start a run from any ref, and this workflow checks
@@ -66,6 +66,14 @@ jobs:
       # Nothing here is derived from the commit count any more: the build number
       # comes from App Store Connect, below.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Build 95 went up with the image's default Xcode and the iOS 26.5 SDK,
+      # and App Store Connect answered with ITMS-90725: from April 2027 an
+      # upload needs the iOS 27 SDK. This picks the newest released Xcode on
+      # the runner and stops here, before anything is built, when its SDK is
+      # older than what App Store Connect requires.
+      - name: Select the newest Xcode
+        run: scripts/select-xcode.sh
 
       # The marketing version is the MARKETING_VERSION committed in the project,
       # bumped on version/X.Y when a release line starts, the way Android commits
@@ -192,6 +200,19 @@ jobs:
             MARKETING_VERSION="$MARKETING_VERSION" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             | xcbeautify
+
+      # Read back from the archive itself rather than trusted from the step
+      # above: the SDK recorded in the app is the one App Store Connect checks.
+      - name: Check the archive was built with the selected SDK
+        run: |
+          plist="$RUNNER_TEMP/Trainr.xcarchive/Products/Applications/Trainr.app/Info.plist"
+          built=$(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' "$plist")
+          expected="iphoneos$(xcrun --sdk iphoneos --show-sdk-version)"
+          if [ "$built" != "$expected" ]; then
+            echo "::error::The archive was built with $built, not the selected $expected."
+            exit 1
+          fi
+          echo "The archive was built with $built."
 
       # manageAppVersionAndBuildNumber must stay false. Left to itself Xcode
       # rewrites the build number during export, and the number printed in the

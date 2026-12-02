@@ -64,7 +64,7 @@ env:
 jobs:
   ui-tests:
     name: UI tests (${{ matrix.shard }})
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60
     permissions:
       contents: read
@@ -86,6 +86,9 @@ jobs:
 
       - name: Check every test class is in a shard
         run: scripts/check-ui-shards.sh
+
+      - name: Select the newest Xcode
+        run: scripts/select-xcode.sh
 
       - name: Prepare simulator
         id: sim

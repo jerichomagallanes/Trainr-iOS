@@ -27,7 +27,7 @@ permissions:
 jobs:
   smoke:
     name: Release build smoke
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,18 +35,29 @@ jobs:
           # The build number is the commit count, so the whole history is needed.
           fetch-depth: 0
 
+      - name: Select the newest Xcode
+        run: scripts/select-xcode.sh
+
+      - name: Prepare simulator
+        id: sim
+        run: echo "udid=$(scripts/prepare-simulator.sh 'iPhone 17 Pro')" >> "$GITHUB_OUTPUT"
+
       - name: Build the Release configuration
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
         run: |
           set -o pipefail
           xcodebuild build \
             -project Trainr.xcodeproj \
             -scheme Trainr \
             -configuration Release \
-            -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+            -destination "platform=iOS Simulator,id=$UDID" \
             -derivedDataPath DerivedData \
             CODE_SIGNING_ALLOWED=NO \
             CURRENT_PROJECT_VERSION=$(git rev-list --count HEAD) \
             | xcbeautify
 
       - name: Install, launch and watch for a crash
+        env:
+          SMOKE_DEVICE: ${{ steps.sim.outputs.udid }}
         run: bash scripts/release-smoke.sh DerivedData/Build/Products/Release-iphonesimulator/Trainr.app
