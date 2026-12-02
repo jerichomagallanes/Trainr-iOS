@@ -106,6 +106,29 @@ struct RoutineDetailStartOverTests {
         #expect(try store.outcome(dayID: day.id) != nil)
     }
 
+    // Ticking some sets, never a whole movement, is the case that went wrong:
+    // the movement's own box was never written, so only the sets held the
+    // ticks, and starting over left them on the record.
+    @Test("Starting over after a few ticked sets is remembered when the workout opens again")
+    func startingOverAfterAFewSetsIsRemembered() throws {
+        let model = loaded()
+        let exercise = try #require(model.state.routine.exercises.first { $0.sets.count > 1 })
+        var logged = try #require(exercise.sets.first)
+        logged.actualReps = logged.targetReps ?? 8
+        logged.actualWeightKg = 12
+        logged.isCompleted = true
+        model.update(logged, at: exercise.position)
+
+        model.clearProgress()
+
+        let reopened = loaded()
+        let sets = reopened.state.routine.exercises.flatMap(\.sets)
+        #expect(sets.allSatisfy { !$0.isCompleted })
+        #expect(sets.allSatisfy { $0.actualReps == nil && $0.actualWeightKg == nil })
+        #expect(!reopened.state.routine.hasProgress)
+        #expect(reopened.state.session == nil)
+    }
+
     @Test("Starting over leaves a standing substitute in place")
     func startingOverLeavesAStandingSubstituteInPlace() throws {
         let substituteID = try swapped()

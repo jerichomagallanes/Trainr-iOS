@@ -194,13 +194,10 @@ final class RoutineDetailModel {
             endSessionIfNothingIsDone()
         }
 
-        // The state holds the origin-stamped copy; the row handed in knows only
-        // the numbers.
-        guard storedExercise(at: position) != nil,
-              let stamped = state.routine.exercises.first(where: { $0.position == position })?
-                  .sets.first(where: { $0.setNumber == set.setNumber })
-        else { return }
-        dependencies.attempt("updateSet", { try dependencies.store.updateSet(stamped) })
+        // Written through the stored copy, which starting over compares against.
+        // Written around it, the copy kept the sets as they were loaded, so a few
+        // ticked sets looked already clear and stayed ticked on the record.
+        persistFilledSets(at: [position])
     }
 
     func addSet(at position: Int) {
