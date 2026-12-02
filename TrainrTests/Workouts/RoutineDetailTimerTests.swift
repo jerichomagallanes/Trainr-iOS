@@ -130,9 +130,13 @@ struct RoutineDetailTimerTests {
         #expect(alerts.count == 0)
     }
 
+    // The whole suite shares the main actor, and on a busy runner a sleep of a
+    // second has come back more than thirty seconds later, with a thirty-second
+    // hold already over. Only the hold's length decides when it runs out, so an
+    // hour keeps it running however long the test is held up.
     @Test("A countdown the screen left behind comes back counting from the clock")
     func itComesBackCountingFromTheClock() async throws {
-        let (_, model) = try heldDay(seconds: 30)
+        let (_, model) = try heldDay(seconds: 3600)
         model.startTimer(for: try hold(model))
 
         model.screenWentAway()
@@ -144,6 +148,7 @@ struct RoutineDetailTimerTests {
         #expect(resumed.isRunning)
         #expect(resumed.remainingSeconds < whileAway)
         #expect(await fellBelow(resumed.remainingSeconds, model))
+        model.screenWentAway()
     }
 
     // The screen was away for the end, so there is nothing to announce: it is
