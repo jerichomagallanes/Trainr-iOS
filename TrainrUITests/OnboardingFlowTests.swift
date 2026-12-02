@@ -127,33 +127,10 @@ final class OnboardingFlowTests: XCTestCase {
             "the routine never opened from the plan"
         )
         XCTAssertTrue(app.buttons["Add set"].firstMatch.exists)
-        XCTAssertTrue(app.staticTexts["Equipment: Dumbbell"].exists)
 
-        let slider = app.buttons["SLIDE TO LOG THE WHOLE SESSION"]
-        XCTAssertTrue(slider.waitForExistence(timeout: 5))
+        app.finishAsPrescribed()
         let completed = app.staticTexts["DAY 1 COMPLETED"]
-        // Slid until it takes rather than once. The nightly runner failed here
-        // on 26, 27 and 30 September and 2 October: the long first-run routine
-        // is still settling after the scroll that brought the slider in, and a
-        // drag that starts on a moving thumb ends short of the confirm fraction.
-        // The thumb starts at the near end and must cross most of the track; a
-        // tap is ignored by design. The hold at the end lets the last
-        // translation land before the touch lifts.
-        var slides = 0
-        while !completed.exists && slides < 3 {
-            app.scrollUntilHittable(slider, attempts: 20)
-            XCTAssertTrue(slider.isHittable, "The slider never came into view")
-            slider.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.5))
-                .press(
-                    forDuration: 0.1,
-                    thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)),
-                    withVelocity: .slow,
-                    thenHoldForDuration: 0.3
-                )
-            _ = completed.waitForExistence(timeout: 10)
-            slides += 1
-        }
-        XCTAssertTrue(completed.exists, "The slide never finished the workout")
+        XCTAssertTrue(completed.waitForExistence(timeout: 10), "Finish never finished the workout")
         XCTAssertTrue(app.buttons["VIEW WEEKLY PROGRESS"].exists)
 
         app.buttons["BACK TO MY WORKOUT PLAN"].tap()

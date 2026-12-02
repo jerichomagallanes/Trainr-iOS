@@ -31,10 +31,6 @@ struct SessionClockTests {
         model.update(set, at: position)
     }
 
-    private func hold(_ model: RoutineDetailModel) throws -> ExerciseUi {
-        try #require(model.state.routine.exercises.first { $0.measure == .duration })
-    }
-
     @Test("A day nobody has started has no clock")
     func anUnstartedDayHasNoClock() throws {
         let model = loaded(try RoutineDetailFixture())
@@ -63,34 +59,11 @@ struct SessionClockTests {
         tick(model, 1, set: 1)
         now.date = started.addingTimeInterval(6 * 60)
         tick(model, 1, set: 2)
-        model.toggleExercise(at: 2)
+        model.tickEverySet(at: 2)
 
         #expect(model.state.session?.startedAt == started)
         #expect(try fixture.storedDay(fixture.firstDayNumber).startedAt == started)
         model.screenWentAway()
-    }
-
-    // A hold is training too: the session does not wait for its tick.
-    @Test("Starting a hold starts the clock")
-    func aHoldStartsTheClock() throws {
-        let model = loaded(try RoutineDetailFixture())
-
-        model.startTimer(for: try hold(model))
-
-        #expect(model.state.session?.startedAt == now.date)
-        model.stopTimer()
-    }
-
-    @Test("Stopping a hold with nothing done is not having started")
-    func aStoppedHoldWithNothingDoneIsNoSession() throws {
-        let fixture = try RoutineDetailFixture()
-        let model = loaded(fixture)
-
-        model.startTimer(for: try hold(model))
-        model.stopTimer()
-
-        #expect(model.state.session == nil)
-        #expect(try fixture.storedDay(fixture.firstDayNumber).startedAt == nil)
     }
 
     @Test("Taking back the only thing done is not having started")

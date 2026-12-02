@@ -39,13 +39,11 @@ struct RoutineDetailFinishTests {
         #expect(model.state.outcome?.finishKind == .partial)
         #expect(model.state.outcome?.performedSetCount == 1)
         #expect(model.state.outcome?.plannedSetCount == 6)
-        #expect(!model.state.isConfirmingFinishEarly)
     }
 
     @Test("A save that fails says so and leaves the day where it was")
     func aFailedSaveIsReported() throws {
         let model = loaded(day: firstDayNumber)
-        model.askToFinishEarly()
         try dependencies.store.deletePlan(
             id: try #require(try dependencies.store.plan(for: userID, weekNumber: 1)).id
         )
@@ -54,7 +52,6 @@ struct RoutineDetailFinishTests {
 
         #expect(model.state.saveFailed)
         #expect(model.state.outcome == nil)
-        #expect(model.state.isConfirmingFinishEarly)
         #expect(model.pendingSavedEvent == nil)
     }
 
@@ -96,7 +93,7 @@ struct RoutineDetailFinishTests {
         model.finishEarly()
         let first = try #require(model.state.routine.exercises.first)
 
-        model.toggleExercise(at: first.position)
+        model.tickEverySet(at: first.position)
 
         let after = try storedDay(firstDayNumber)
         #expect(after.status == .inProgress)
@@ -140,7 +137,7 @@ struct RoutineDetailFinishTests {
     func startingOverReopensADayFinishedEarly() throws {
         let model = loaded(day: firstDayNumber)
         let first = try #require(model.state.routine.exercises.first)
-        model.toggleExercise(at: first.position)
+        model.tickEverySet(at: first.position)
         model.finishEarly()
         #expect(model.state.outcome?.performedSetCount == 3)
 
@@ -209,7 +206,7 @@ struct RoutineDetailFinishTests {
         model.consumeSavedEvent()
         let early = try #require(try storedDay(firstDayNumber).completedAt)
         let first = try #require(model.state.routine.exercises.first)
-        model.toggleExercise(at: first.position)
+        model.tickEverySet(at: first.position)
 
         model.completeRoutine()
 
@@ -224,7 +221,7 @@ struct RoutineDetailFinishTests {
         model.finishEarly()
         model.consumeSavedEvent()
         let first = try #require(model.state.routine.exercises.first)
-        model.toggleExercise(at: first.position)
+        model.tickEverySet(at: first.position)
 
         model.finishEarly()
 
@@ -243,17 +240,17 @@ struct RoutineDetailFinishTests {
         #expect(model.state.hasRemainingWork)
 
         for exercise in model.state.routine.exercises {
-            model.toggleExercise(at: exercise.position)
+            model.tickEverySet(at: exercise.position)
         }
         #expect(!model.state.hasRemainingWork)
 
-        model.toggleExercise(at: 1)
+        model.untick(setNumber: 1, at: 1)
         #expect(model.state.hasRemainingWork)
 
         model.finishEarly()
         #expect(model.state.hasRemainingWork)
 
-        model.toggleExercise(at: 1)
+        model.tickEverySet(at: 1)
         model.completeRoutine()
         #expect(!model.state.hasRemainingWork)
     }
@@ -301,12 +298,10 @@ struct RoutineDetailFinishTests {
         model.finishEarly()
         model.consumeSavedEvent()
         model.load()
-        model.askToFinishEarly()
 
         model.finishEarly()
 
         #expect(model.state.outcome?.finishKind == .partial)
-        #expect(!model.state.isConfirmingFinishEarly)
         #expect(!model.state.saveFailed)
         #expect(model.pendingSavedEvent?.plannedExercises == 2)
         #expect(try dependencies.store.outcome(dayID: storedDay(firstDayNumber).id)?.finishKind == .partial)

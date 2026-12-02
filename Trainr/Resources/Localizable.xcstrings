@@ -1555,6 +1555,50 @@
         }
       }
     },
+    "discard": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard"
+          }
+        }
+      }
+    },
+    "discard_workout": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard workout"
+          }
+        }
+      }
+    },
+    "discard_workout_message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every set you ticked and every number you typed is cleared. The workout stays as it was planned."
+          }
+        }
+      }
+    },
+    "discard_workout_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard this workout?"
+          }
+        }
+      }
+    },
     "done": {
       "extractionState": "manual",
       "localizations": {
@@ -2161,6 +2205,17 @@
         }
       }
     },
+    "exercise_more_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More for %1$@"
+          }
+        }
+      }
+    },
     "exercise_no_history": {
       "extractionState": "manual",
       "localizations": {
@@ -2481,6 +2536,17 @@
         }
       }
     },
+    "finish": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish"
+          }
+        }
+      }
+    },
     "finish_early": {
       "extractionState": "manual",
       "localizations": {
@@ -2543,6 +2609,62 @@
           "stringUnit": {
             "state": "translated",
             "value": "Save what you've done?"
+          }
+        }
+      }
+    },
+    "finish_log_as_prescribed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log them as prescribed"
+          }
+        }
+      }
+    },
+    "finish_save_ticked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save only what I ticked"
+          }
+        }
+      }
+    },
+    "finish_unticked_message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log them at their prescribed numbers, or save only the sets you ticked."
+          }
+        }
+      }
+    },
+    "finish_unticked_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld set isn't ticked"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sets aren't ticked"
+                }
+              }
+            }
           }
         }
       }
@@ -6529,6 +6651,17 @@
         }
       }
     },
+    "rest_chip_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rest: %1$@"
+          }
+        }
+      }
+    },
     "rest_minutes_format": {
       "extractionState": "manual",
       "localizations": {
@@ -6635,6 +6768,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Skip the rest"
+          }
+        }
+      }
+    },
+    "rest_subtract_time": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "−15 s"
+          }
+        }
+      }
+    },
+    "rest_subtract_time_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take 15 seconds off the rest"
           }
         }
       }
@@ -7368,6 +7523,39 @@
         }
       }
     },
+    "stat_duration": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duration"
+          }
+        }
+      }
+    },
+    "stat_sets": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sets"
+          }
+        }
+      }
+    },
+    "stat_volume": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volume"
+          }
+        }
+      }
+    },
     "status_in_progress": {
       "extractionState": "manual",
       "localizations": {
@@ -7960,6 +8148,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "View Weekly Progress"
+          }
+        }
+      }
+    },
+    "volume_kg_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ kg"
+          }
+        }
+      }
+    },
+    "volume_lb_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ lb"
           }
         }
       }

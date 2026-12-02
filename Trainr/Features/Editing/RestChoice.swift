@@ -28,17 +28,7 @@ struct RestChoiceRow: View {
 
     var body: some View {
         Menu {
-            ForEach(RestChoice.choices(including: seconds), id: \.self) { choice in
-                Button {
-                    onChoose(choice)
-                } label: {
-                    if choice == seconds {
-                        Label(RestChoice.text(choice), systemImage: "checkmark")
-                    } else {
-                        Text(RestChoice.text(choice))
-                    }
-                }
-            }
+            RestChoiceItems(seconds: seconds, onChoose: onChoose)
         } label: {
             HStack(spacing: Spacing.extraSmall) {
                 Image(systemName: "clock")
@@ -59,5 +49,26 @@ struct RestChoiceRow: View {
             .contentShape(.rect)
         }
         .accessibilityLabel(L10n.restChangeDescription(RestChoice.text(seconds)))
+    }
+}
+
+// The lengths to choose from, with the current one ticked: the same list in
+// the editor's row and on the workout's rest chip.
+struct RestChoiceItems: View {
+    let seconds: Int
+    let onChoose: (Int) -> Void
+
+    var body: some View {
+        ForEach(RestChoice.choices(including: seconds), id: \.self) { choice in
+            Button {
+                onChoose(choice)
+            } label: {
+                if choice == seconds {
+                    Label(RestChoice.text(choice), systemImage: "checkmark")
+                } else {
+                    Text(RestChoice.text(choice))
+                }
+            }
+        }
     }
 }

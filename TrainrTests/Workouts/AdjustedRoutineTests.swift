@@ -96,7 +96,7 @@ struct AdjustedRoutineTests {
         try omitEverySet(of: "plank", in: dayNumber)
         let model = loaded()
 
-        model.toggleExercise(at: 1)
+        model.tickEverySet(at: 1)
 
         #expect(model.state.routine.isComplete)
         #expect(try storedDay(dayNumber).status == .completed)
@@ -116,7 +116,7 @@ struct AdjustedRoutineTests {
 
     @Test("Starting over unticks an exercise an adjustment has since omitted")
     func clearingProgressUnticksAnOmittedExercise() throws {
-        loaded().toggleExercise(at: 2)
+        loaded().tickEverySet(at: 2)
         try omitEverySet(of: "plank", in: dayNumber)
 
         loaded().clearProgress()

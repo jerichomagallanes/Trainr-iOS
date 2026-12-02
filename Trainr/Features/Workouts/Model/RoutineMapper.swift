@@ -20,6 +20,7 @@ nonisolated extension WorkoutDay {
                 return ExerciseUi(
                     position: index + 1,
                     exerciseID: exercise.id,
+                    exerciseKey: exercise.exerciseKey,
                     name: exercise.name,
                     description: movement?.summary ?? "",
                     minutes: minutes(of: exercise, user: user, catalog: catalog),

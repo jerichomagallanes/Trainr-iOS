@@ -1,7 +1,7 @@
 import XCTest
 
-// How long the session has taken, in the bar at the top of the workout. It is
-// found by what it is called, which is also what a screen reader says: the
+// How long the session has taken, in the strip under the workout's top bar. It
+// is found by what it is called, which is also what a screen reader says: the
 // figures alone would be a time with nothing to say what of.
 final class SessionClockScreenTests: XCTestCase {
 

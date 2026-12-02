@@ -46,6 +46,16 @@ final class RestClock {
         alerts.schedule(.rest, endingAt: extended.endsAt)
     }
 
+    // Taking off more than is left is skipping it: the rest ends here, and
+    // says nothing, as a skip says nothing.
+    func shorten(by seconds: Int, at now: Date = Date()) {
+        guard var shortened = rest else { return }
+        shortened.extend(by: -seconds, at: now)
+        guard shortened.remainingSeconds > 0 else { return cancel() }
+        set(shortened)
+        alerts.schedule(.rest, endingAt: shortened.endsAt)
+    }
+
     // The screen went away. The rest keeps its end time, so nothing is lost by
     // not counting while nobody is looking. Its alert goes with the screen: a
     // rest with no bar to come back to has nothing to announce.

@@ -316,10 +316,14 @@ final class BuildYourOwnWeekTests: XCTestCase {
         tick.swipeUpUntilHittable(in: app)
         tick.tap()
 
-        XCTAssertTrue(app.staticTexts["REST"].waitForExistence(timeout: 3))
+        let rest = app.staticTexts.matching(
+            NSPredicate(format: "label MATCHES %@", "^Rest, [0-9]+:[0-9]{2} left$")
+        ).firstMatch
+        XCTAssertTrue(rest.waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["Add 15 seconds of rest"].exists)
+        XCTAssertTrue(app.buttons["Take 15 seconds off the rest"].exists)
         app.buttons["Skip the rest"].tap()
-        XCTAssertFalse(app.staticTexts["REST"].waitForExistence(timeout: 2))
+        XCTAssertFalse(rest.waitForExistence(timeout: 2))
     }
 
     // MARK: - A movement of your own

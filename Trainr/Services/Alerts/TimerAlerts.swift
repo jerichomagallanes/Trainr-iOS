@@ -1,15 +1,14 @@
 import Foundation
 
-// The two countdowns a workout has, and so the two ends there are to say: the
-// rest between sets, and a set that is itself a span of time.
+// The countdown a workout has, and so the end there is to say: the rest
+// between sets. An enum still, so the lock screen's requests are named by what
+// they are for.
 nonisolated enum Countdown: Sendable, CaseIterable {
     case rest
-    case hold
 }
 
 // What says a countdown is over when the screen cannot: the phone is locked,
 // or another app is in front. It is told when each ends, never asked to count.
-// The two are kept apart, because a rest can be running while a hold is.
 nonisolated protocol TimerAlerts: Sendable {
 
     // A countdown has one end, so a later call replaces an earlier one.
