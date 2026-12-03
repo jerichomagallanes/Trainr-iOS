@@ -2,13 +2,16 @@ import Foundation
 
 nonisolated struct RoutineDetailState: Equatable, Sendable {
     var routine = RoutineUi(title: "", exercises: [])
-    var equipment: [String] = []
-    var date = Date(timeIntervalSince1970: 0)
-    var timer: ExerciseTimerUi?
-    // One tutorial open at a time: a player exists for as long as its section
-    // is open, not only while playing.
-    var expandedVideo: ExpandedTutorialUi?
-    var expandedHowTo: ExpandedTutorialUi?
+    // The pause after a ticked set. Its own state because it is its own thing:
+    // nobody starts it, and it never writes anything.
+    var rest: RestTimerUi?
+    // How long the session has taken so far, or took. Nil before anything is
+    // done, and on a record of a day nobody finished.
+    var session: SessionClockUi?
+    // The exercise whose page is open over the workout: how to do it, its
+    // video and its history. Opened by its name, its menu, or a request to be
+    // shown how.
+    var detailKey: String?
     var dayNumber = 1
     var weekNumber = 1
     var completesTheWeek = false
@@ -18,7 +21,6 @@ nonisolated struct RoutineDetailState: Equatable, Sendable {
     // guard needs it too: loading must not count as finishing the day.
     var isLoaded = false
     var outcome: SessionOutcome?
-    var isConfirmingFinishEarly = false
     var saveFailed = false
     var activeAdjustment: AppliedAdjustment?
     var adjustedBanner: AdjustedBannerUi?
@@ -28,9 +30,6 @@ nonisolated struct RoutineDetailState: Equatable, Sendable {
     var undoKeptSets: Int?
     // A day in a week that is over is a record: nothing on it may be written.
     var isReadOnly = false
-    // The same estimate the plan card and the time presets use; nil only
-    // without a profile to estimate for, when the header sums the cards.
-    var totalMinutes: Int?
 
     // Adjusting is offered by the work left, not by whether an outcome was
     // recorded: a day finished early still has sets to change.

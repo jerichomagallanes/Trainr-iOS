@@ -13,13 +13,29 @@ struct ExerciseSetTable: View {
     let onAddSet: () -> Void
     var onDeleteSet: (ExerciseSet) -> Void = { _ in }
     var isReadOnly = false
+    // The workout editor: the numbers in the cells are what a set asks for,
+    // not what was done, and nothing here can be ticked. A set already logged
+    // is shown as the record it is and takes no edits.
+    var isPlanning = false
+    var canAddSet = true
 
     // Point sizes that hold text: the tick and the set number are illegible,
     // and then clipped, once the type outgrows them.
-    @ScaledMetric(relativeTo: .subheadline) private var checkSize: CGFloat = 24
+    @ScaledMetric(relativeTo: .subheadline) private var checkSize: CGFloat = 32
     @ScaledMetric(relativeTo: .subheadline) private var setColumnWidth: CGFloat = 34
 
-    private var showsPrevious: Bool { !previousSets.isEmpty }
+    private var showsPrevious: Bool { !previousSets.isEmpty && !isPlanning }
+
+    // Planning has no tick to give, so the column exists only where a logged
+    // set needs somewhere to show that it is one.
+    private var showsTick: Bool { !isPlanning || sets.contains(where: \.isCompleted) }
+
+    // A logged set is a record, and a movement keeps at least one set: taking
+    // the last away is removing the movement, which the editor has its own
+    // control for.
+    private func canDelete(_ set: ExerciseSet) -> Bool {
+        !isReadOnly && (!isPlanning || (!set.isCompleted && sets.count > 1))
+    }
 
     var body: some View {
         VStack(spacing: Spacing.small) {
@@ -31,7 +47,7 @@ struct ExerciseSetTable: View {
             ForEach(sets) { set in
                 SwipeToDelete(
                     label: L10n.deleteSet,
-                    enabled: !isReadOnly,
+                    enabled: canDelete(set),
                     onDelete: { onDeleteSet(set) },
                     content: {
                         SetRow(
@@ -48,6 +64,8 @@ struct ExerciseSetTable: View {
                                 : nil,
                             units: units,
                             isReadOnly: isReadOnly,
+                            isPlanning: isPlanning,
+                            showsTick: showsTick,
                             onSetChanged: onSetChanged
                         )
                     }
@@ -56,7 +74,7 @@ struct ExerciseSetTable: View {
                 // dismissed row's state.
                 .id(set.id)
             }
-            if !isReadOnly {
+            if !isReadOnly && canAddSet {
                 addSetButton
             }
         }
@@ -74,24 +92,26 @@ struct ExerciseSetTable: View {
             }
             ColumnLabel(measure == .duration ? L10n.timeColumn : L10n.repsColumn)
                 .frame(maxWidth: .infinity)
-            Color.clear.frame(width: checkSize, height: 1)
+            if showsTick {
+                Image(systemName: "checkmark")
+                    .font(.labelSmall)
+                    .foregroundStyle(Color.onSurfaceMuted)
+                    .frame(width: checkSize)
+                    .accessibilityHidden(true)
+            }
         }
     }
 
     private var addSetButton: some View {
         Button(action: onAddSet) {
-            Text(L10n.addSet)
+            Label(L10n.addSet, systemImage: "plus")
                 .font(.labelLarge)
                 .foregroundStyle(Color.onSurface)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, Spacing.small)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(Color.surfaceControl, in: .rect(cornerRadius: CornerRadius.medium))
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .overlay {
-            RoundedRectangle(cornerRadius: CornerRadius.medium)
-                .strokeBorder(Color.outlineControl, lineWidth: 1)
-        }
     }
 }
 
@@ -101,10 +121,13 @@ private struct ColumnLabel: View {
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(text)
+        // Capitals on screen, the word itself to a screen reader, which would
+        // otherwise spell some of them out.
+        Text(text.uppercased())
             .font(.labelSmall)
             .foregroundStyle(Color.onSurfaceMuted)
             .multilineTextAlignment(.center)
+            .accessibilityLabel(text)
     }
 }
 
@@ -116,9 +139,19 @@ private struct SetRow: View {
     let previousText: String?
     let units: UnitSystem
     let isReadOnly: Bool
+    var isPlanning = false
+    var showsTick = true
     let onSetChanged: (ExerciseSet) -> Void
 
     @State private var outOfRange: String?
+
+    // While planning, a logged row reads back what was done and takes nothing.
+    private var isRecord: Bool { isPlanning && set.isCompleted }
+    // In the workout a ticked row is done: it reads as what was lifted, in
+    // full, and is unticked to be changed.
+    private var isTicked: Bool { !isPlanning && set.isCompleted }
+    private var isLocked: Bool { isReadOnly || isRecord || isTicked }
+    private var writesTargets: Bool { isPlanning && !isRecord }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -145,16 +178,30 @@ private struct SetRow: View {
                 measureCell
                     .frame(maxWidth: .infinity)
 
-                tick
+                if showsTick {
+                    if isPlanning && !set.isCompleted {
+                        Color.clear.frame(width: checkSize, height: 1)
+                    } else {
+                        tick
+                    }
+                }
             }
+            .padding(.vertical, isTicked ? Spacing.extraSmall : 0)
+            .background(
+                isTicked ? Color.statusDone.opacity(0.22) : Color.clear,
+                in: .rect(cornerRadius: CornerRadius.small)
+            )
             FieldError(message: outOfRange)
         }
     }
 
     private var weightCell: some View {
         NumberCell(
-            value: set.actualWeightKg.map { SetFormatting.weight($0, in: units) },
-            placeholder: set.targetWeightKg.map { SetFormatting.weight($0, in: units) },
+            value: (writesTargets ? set.targetWeightKg : set.actualWeightKg)
+                .map { SetFormatting.weight($0, in: units) },
+            isDone: isTicked,
+            placeholder: writesTargets
+                ? nil : set.targetWeightKg.map { SetFormatting.weight($0, in: units) },
             column: L10n.setWeightCell(
                 "\(set.setNumber)",
                 units == .imperial ? L10n.weightUnitPounds : L10n.weightUnitKilograms
@@ -167,12 +214,17 @@ private struct SetRow: View {
                     + (units == .imperial ? L10n.weightColumnLbs : L10n.weightColumn)
             ),
             check: { NumberRules.weight($0, in: units) },
-            isReadOnly: isReadOnly,
+            isReadOnly: isLocked,
             onChange: { entered in
                 var changed = set
-                changed.actualWeightKg = entered
+                let kilograms = entered
                     .flatMap(Double.init)
                     .map { WeightUnit.kilograms($0, in: units) }
+                if writesTargets {
+                    changed.targetWeightKg = kilograms
+                } else {
+                    changed.actualWeightKg = kilograms
+                }
                 onSetChanged(changed)
             },
             onOutOfRange: { outOfRange = $0 }
@@ -181,7 +233,9 @@ private struct SetRow: View {
 
     @ViewBuilder
     private var tick: some View {
-        if isReadOnly {
+        // A ticked row's numbers are locked, but its tick is how it is
+        // unticked, so only a record keeps the tick from being pressed.
+        if isReadOnly || isRecord {
             tickMark
                 .accessibilityLabel(set.isCompleted ? L10n.completed : L10n.notCompleted)
         } else {
@@ -200,10 +254,14 @@ private struct SetRow: View {
     }
 
     private var tickMark: some View {
-        Image(systemName: set.isCompleted ? "checkmark.square.fill" : "square")
-            .font(.oneOff(20))
-            .foregroundStyle(set.isCompleted ? Color.statusDoneInk : Color.outlineControl)
+        Image(systemName: "checkmark")
+            .font(.oneOff(15, .bold))
+            .foregroundStyle(set.isCompleted ? Color.onStatus : Color.onSurfaceMuted)
             .frame(width: checkSize, height: checkSize)
+            .background(
+                set.isCompleted ? Color.statusDone : Color.surfaceControl,
+                in: .rect(cornerRadius: CornerRadius.small)
+            )
     }
 
     @ViewBuilder
@@ -211,36 +269,46 @@ private struct SetRow: View {
         switch measure {
         case .duration:
             DurationCell(
-                seconds: set.actualSeconds,
-                placeholderSeconds: set.targetSeconds,
+                seconds: writesTargets ? set.targetSeconds : set.actualSeconds,
+                placeholderSeconds: writesTargets ? nil : set.targetSeconds,
+                isDone: isTicked,
                 column: L10n.setTimeCell("\(set.setNumber)"),
                 rangeMessage: L10n.valueRangeHint(
                     L10n.timeColumn,
                     SetFormatting.seconds(NumberRules.lowestSeconds),
                     SetFormatting.seconds(NumberRules.maxSeconds)
                 ),
-                isReadOnly: isReadOnly,
+                isReadOnly: isLocked,
                 onChange: { entered in
                     var changed = set
-                    changed.actualSeconds = entered
+                    if writesTargets {
+                        changed.targetSeconds = entered
+                    } else {
+                        changed.actualSeconds = entered
+                    }
                     onSetChanged(changed)
                 },
                 onOutOfRange: { outOfRange = $0 }
             )
         default:
             NumberCell(
-                value: set.actualReps.map(String.init),
-                placeholder: set.targetReps.map(String.init),
+                value: (writesTargets ? set.targetReps : set.actualReps).map(String.init),
+                isDone: isTicked,
+                placeholder: writesTargets ? nil : set.targetReps.map(String.init),
                 column: L10n.setRepsCell("\(set.setNumber)"),
                 isDecimal: false,
                 rangeMessage: L10n.valueRangeHint(
                     L10n.repsColumn, "\(NumberRules.lowestReps)", "\(NumberRules.maxReps)"
                 ),
                 check: NumberRules.reps,
-                isReadOnly: isReadOnly,
+                isReadOnly: isLocked,
                 onChange: { entered in
                     var changed = set
-                    changed.actualReps = entered.flatMap(Int.init)
+                    if writesTargets {
+                        changed.targetReps = entered.flatMap(Int.init)
+                    } else {
+                        changed.actualReps = entered.flatMap(Int.init)
+                    }
                     onSetChanged(changed)
                 },
                 onOutOfRange: { outOfRange = $0 }
@@ -253,6 +321,7 @@ private struct SetRow: View {
 // shows what was asked for without claiming you did it.
 private struct NumberCell: View {
     let value: String?
+    var isDone = false
     let placeholder: String?
     let column: String
     let isDecimal: Bool
@@ -267,7 +336,7 @@ private struct NumberCell: View {
 
     var body: some View {
         if isReadOnly {
-            LoggedCell(value: value, placeholder: placeholder)
+            LoggedCell(value: value, placeholder: placeholder, isDone: isDone)
         } else {
             field
         }
@@ -321,6 +390,7 @@ private struct NumberCell: View {
 private struct DurationCell: View {
     let seconds: Int?
     let placeholderSeconds: Int?
+    var isDone = false
     let column: String
     let rangeMessage: String
     var isReadOnly = false
@@ -336,7 +406,8 @@ private struct DurationCell: View {
         if isReadOnly {
             LoggedCell(
                 value: seconds.map(SetFormatting.seconds),
-                placeholder: placeholderSeconds.map(SetFormatting.seconds)
+                placeholder: placeholderSeconds.map(SetFormatting.seconds),
+                isDone: isDone
             )
         } else {
             field
@@ -395,15 +466,17 @@ private struct DurationCell: View {
 }
 
 // A record shows what was logged and keeps the prescription muted behind it,
-// the way the field it stands in for reads.
+// the way the field it stands in for reads. A set ticked in the workout was
+// done at what it shows, typed or prescribed, so it reads in full.
 private struct LoggedCell: View {
     let value: String?
     let placeholder: String?
+    var isDone = false
 
     var body: some View {
         Text(value ?? placeholder ?? "")
-            .font(.body14)
-            .foregroundStyle(value == nil ? Color.onSurfaceMuted : Color.onSurface)
+            .font(isDone ? .labelLarge : .body14)
+            .foregroundStyle(value == nil && !isDone ? Color.onSurfaceMuted : Color.onSurface)
             .multilineTextAlignment(.center)
             .frame(minHeight: setRowHeight)
             .frame(maxWidth: .infinity)

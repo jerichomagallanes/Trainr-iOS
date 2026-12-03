@@ -21,13 +21,18 @@ permissions:
 # The app builds without Firebase credentials by design: configuration is
 # guarded on GoogleService-Info.plist being present, and tests run against the
 # canned coach, so this pipeline needs no secrets at all.
+#
+# Building and testing run on the newest released Xcode, the one the store
+# build is archived with (scripts/select-xcode.sh says why and how). The
+# xcode-NN images register no iPhone 17 Pro, so the simulator is prepared by
+# name rather than assumed.
 env:
-  DESTINATION: platform=iOS Simulator,name=iPhone 17 Pro
+  SIMULATOR: iPhone 17 Pro
 
 jobs:
   unit-tests:
     name: Unit tests
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
     permissions:
       contents: read
@@ -36,13 +41,22 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Select the newest Xcode
+        run: scripts/select-xcode.sh
+
+      - name: Prepare simulator
+        id: sim
+        run: echo "udid=$(scripts/prepare-simulator.sh "$SIMULATOR")" >> "$GITHUB_OUTPUT"
+
       - name: Run unit tests
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
         run: |
           set -o pipefail
           xcodebuild test \
             -project Trainr.xcodeproj \
             -scheme Trainr \
-            -destination "$DESTINATION" \
+            -destination "platform=iOS Simulator,id=$UDID" \
             -only-testing:TrainrTests \
             -resultBundlePath TestResults.xcresult \
             | xcbeautify --report junit --report-path build/reports
@@ -98,18 +112,27 @@ jobs:
 
   build:
     name: Build app
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Select the newest Xcode
+        run: scripts/select-xcode.sh
+
+      - name: Prepare simulator
+        id: sim
+        run: echo "udid=$(scripts/prepare-simulator.sh "$SIMULATOR")" >> "$GITHUB_OUTPUT"
+
       - name: Build for simulator
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
         run: |
           set -o pipefail
           xcodebuild build \
             -project Trainr.xcodeproj \
             -scheme Trainr \
-            -destination "$DESTINATION" \
+            -destination "platform=iOS Simulator,id=$UDID" \
             -derivedDataPath DerivedData \
             CODE_SIGNING_ALLOWED=NO \
             | xcbeautify

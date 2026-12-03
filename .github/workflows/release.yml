@@ -70,6 +70,14 @@ jobs:
           # The Test release run keeps the ipa it uploaded as an artifact named
           # after the build number, with the commit it was built from. The one
           # that is on sale and whose commit is in main's history is the release.
+          #
+          # Every page, not just the first hundred: the ipa is kept for 90 days
+          # while each pull request adds results kept for 14, so it soon sits
+          # past the first page. Read into a variable first, so a failed call
+          # stops the run instead of reading as nothing to tag.
+          artifacts=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.expired == false and (.name | startswith("trainr-appstore-")))
+                  | "\(.name) \(.workflow_run.id) \(.workflow_run.head_sha) \(.created_at)"')
           found=
           while read -r name run sha _; do
             build=${name#trainr-appstore-}
@@ -77,9 +85,7 @@ jobs:
             [ -n "$version" ] || continue
             git merge-base --is-ancestor "$sha" HEAD 2>/dev/null || continue
             found="$name $run $sha $version"; break
-          done < <(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
-            --jq '.artifacts[] | select(.expired == false and (.name | startswith("trainr-appstore-")))
-                  | "\(.name) \(.workflow_run.id) \(.workflow_run.head_sha) \(.created_at)"' | sort -k4 -r)
+          done < <(sort -k4 -r <<< "$artifacts")
           if [ -z "$found" ]; then
             echo "nothing=true" >> "$GITHUB_OUTPUT"
             echo "::notice::Nothing on sale was built from a commit in this history, so there is nothing to tag. If main was just fast-forwarded before the App Store release went live, re-run this workflow once it is; if the artifact has expired (90 days), tag by hand."

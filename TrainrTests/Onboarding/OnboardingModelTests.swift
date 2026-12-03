@@ -416,4 +416,26 @@ struct OnboardingModelTests {
         #expect(model.workoutSetupEntry == nil)
         #expect(model.limitationsEntry == nil)
     }
+
+    // Skipping the written week keeps the one the app owes them: nothing was
+    // generated, so nothing is charged and the generator is never asked.
+    @Test("Starting with their own week saves an empty one and charges nothing")
+    func startingWithTheirOwnWeek() throws {
+        let dependencies = try dependencies(RefusingGenerator())
+        let charges = Charges()
+        let model = OnboardingModel(dependencies: dependencies, charge: charges.record)
+        answerEverything(model)
+        var arrived = false
+
+        model.startWithOwnWeek { arrived = true }
+
+        #expect(arrived)
+        #expect(charges.count == 0)
+        let user = try #require(try dependencies.store.currentUser())
+        let week = try #require(try dependencies.store.plan(for: user.id, weekNumber: 1))
+        #expect(week.origin == .custom)
+        #expect(week.workoutDays.isEmpty)
+        #expect(week.startDate == WorkoutWeek.startOfDay())
+        #expect(model.hasCompletedOnboarding())
+    }
 }

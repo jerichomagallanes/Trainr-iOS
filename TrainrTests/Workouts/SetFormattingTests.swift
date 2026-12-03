@@ -118,9 +118,15 @@ struct SetFormattingTests {
         #expect(L10n.setNumberLabel("3") == "Set 3")
     }
 
-    @Test("A timer counts down in the same clock shape")
-    func timerDisplayMatches() {
-        #expect(ExerciseTimerUi(position: 1, remainingSeconds: 58, isRunning: true).display == "0:58")
-        #expect(ExerciseTimerUi(position: 1, remainingSeconds: 600, isRunning: false).display == "10:00")
+    // Said in the clock shape the set table uses, and shown on the panel with
+    // the minutes in two digits, the way a gym clock reads.
+    @Test("A rest reads in the clock shape, and the panel in two-digit minutes")
+    func restDisplayMatches() {
+        let short = RestTimerUi.started(exerciseID: nil, setNumber: 1, seconds: 58, from: Date())
+        let long = RestTimerUi.started(exerciseID: nil, setNumber: 1, seconds: 600, from: Date())
+        #expect(short.display == "0:58")
+        #expect(long.display == "10:00")
+        #expect(short.clockFace == "00:58")
+        #expect(long.clockFace == "10:00")
     }
 }

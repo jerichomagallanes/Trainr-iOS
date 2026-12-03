@@ -12,13 +12,15 @@ nonisolated extension WorkoutDay {
         injuries: [Injury] = [],
         user: UserProfile? = nil
     ) -> RoutineUi {
-        RoutineUi(
+        let letters = Supersets.letters(of: visibleExercises)
+        return RoutineUi(
             title: title,
             exercises: visibleExercises.enumerated().map { index, exercise in
                 let movement = catalog?[exercise.exerciseKey]
                 return ExerciseUi(
                     position: index + 1,
                     exerciseID: exercise.id,
+                    exerciseKey: exercise.exerciseKey,
                     name: exercise.name,
                     description: movement?.summary ?? "",
                     minutes: minutes(of: exercise, user: user, catalog: catalog),
@@ -33,7 +35,10 @@ nonisolated extension WorkoutDay {
                     secondaryMuscles: movement?.secondary.map(\.displayText) ?? [],
                     steps: movement?.steps ?? [],
                     cautions: movement.map { InjuryGuard.cautions(for: $0, injuries: injuries) } ?? [],
-                    isCompleted: exercise.isCompleted
+                    isCompleted: exercise.isCompleted,
+                    restSeconds: restSeconds(of: exercise, user: user, catalog: catalog),
+                    supersetGroup: letters[index] == nil ? nil : exercise.supersetGroup,
+                    supersetLetter: letters[index]
                 )
             }
         )
@@ -43,18 +48,16 @@ nonisolated extension WorkoutDay {
         of exercise: WorkoutExercise, user: UserProfile?, catalog: (any ExerciseCatalog)?
     ) -> Int {
         guard let user, let catalog else { return exercise.durationMinutes }
-        return SessionEstimate.exerciseMinutes(exercise, user: user, scope: .wholeSession, catalog: catalog)
-            ?? exercise.durationMinutes
+        return SessionEstimate.exerciseMinutes(
+            exercise, user: user, scope: .wholeSession, catalog: catalog,
+            restsBetweenSets: SessionEstimate.restsBetweenSets(self, exercise)
+        ) ?? exercise.durationMinutes
     }
-}
 
-// Anatomy read off a controlled vocabulary, the same way the day's equipment
-// is: LOWER_BACK is Lower Back everywhere, so there is nothing to translate
-// that the enum does not already say.
-private extension MuscleGroup {
-    nonisolated var displayText: String {
-        rawValue.split(separator: "_")
-            .map { $0.prefix(1).uppercased() + $0.dropFirst().lowercased() }
-            .joined(separator: " ")
+    private func restSeconds(
+        of exercise: WorkoutExercise, user: UserProfile?, catalog: (any ExerciseCatalog)?
+    ) -> Int {
+        guard let user, let catalog else { return exercise.restTime ?? 0 }
+        return SessionEstimate.restSeconds(exercise, user: user, catalog: catalog)
     }
 }

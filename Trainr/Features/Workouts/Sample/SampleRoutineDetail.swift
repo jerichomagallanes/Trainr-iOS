@@ -14,8 +14,6 @@ extension RoutineDetailModel {
 
         return RoutineDetailState(
             routine: day.toRoutineUi(catalog: SampleWorkoutData.catalog),
-            equipment: day.equipment,
-            date: SampleWorkoutData.date(of: day.dayNumber),
             dayNumber: index + 1,
             weekNumber: SampleWorkoutData.weekOne.weekNumber,
             completesTheWeek: completesTheWeek(days.map(\.countsAsCompleted), dayNumber: index + 1),

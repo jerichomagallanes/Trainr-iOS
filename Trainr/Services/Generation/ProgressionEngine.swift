@@ -15,6 +15,10 @@ nonisolated struct ProgressionRequest: Sendable {
     // What the day budgeted for a timed set. Conditioning starts there, so the
     // block the session was fitted around is the block prescribed.
     var secondsBudget: Int?
+    // The window when the client chose the reps themselves. Without it five
+    // sets of five would be read as a mistake against the goal's own window
+    // and re-anchored to eight the first week it progressed.
+    var repWindow: ClosedRange<Int>?
 }
 
 nonisolated struct ProgressionTarget: Equatable, Sendable {
@@ -71,7 +75,7 @@ private nonisolated struct Week {
         user = request.user
         exercise = request.exercise
         units = request.user.weightUnits
-        window = RepWindow.forExercise(request.user, request.exercise)
+        window = request.repWindow ?? RepWindow.forExercise(request.user, request.exercise)
         askedSets = max(request.sets, 1)
         sessions = request.history.sessions
         let usable = request.history.sessions.filter { $0.isUsable(for: request.exercise.measure) }
@@ -155,7 +159,7 @@ private nonisolated struct Week {
     }
 
     func bodyweight() -> ProgressionTarget {
-        let first = RepWindow.openingReps(user, exercise)
+        let first = request.repWindow?.lowerBound ?? RepWindow.openingReps(user, exercise)
 
         if sessions.isEmpty { return repsTarget(first, askedSets, .calibrated, estimate: true) }
         guard let done = last else {

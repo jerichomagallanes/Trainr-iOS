@@ -21,16 +21,20 @@ final class StaysWhereYouLeftItTests: XCTestCase {
     }
 
     @MainActor
-    func testDarkModeLeavesARunningCountdownOnTheDayScreen() {
+    func testDarkModeLeavesARunningRestOnTheDayScreen() {
         app = .launched(.midWeek)
         XCTAssertTrue(app.staticTexts["YOUR WEEKLY WORKOUT PLAN"].waitForExistence(timeout: 20))
         app.button(containing: "Lower Body Power").tap()
         XCTAssertTrue(app.staticTexts["LOWER BODY POWER"].waitForExistence(timeout: 10))
-        app.buttons["Start timer"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Exercise in progress…"].waitForExistence(timeout: 5))
+        // Ticking a set is what starts a rest: nothing else starts a countdown.
+        let tick = app.ticks("Set complete", done: false).firstMatch
+        XCTAssertTrue(tick.waitForExistence(timeout: 5))
+        app.scrollUntilHittable(tick)
+        tick.tap()
         let clock = app.staticTexts.matching(
-            NSPredicate(format: "label MATCHES %@", "^Time left: [0-9]+:[0-9]{2}$")
+            NSPredicate(format: "label MATCHES %@", "^Rest, [0-9]+:[0-9]{2} left$")
         ).firstMatch
+        XCTAssertTrue(clock.waitForExistence(timeout: 5))
         let reading = clock.label
 
         XCUIDevice.shared.appearance = .dark
@@ -38,7 +42,7 @@ final class StaysWhereYouLeftItTests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["LOWER BODY POWER"].exists)
         XCTAssertFalse(app.staticTexts["YOUR WEEKLY WORKOUT PLAN"].exists)
-        XCTAssertTrue(app.staticTexts["Exercise in progress…"].exists)
+        XCTAssertTrue(app.buttons["Skip the rest"].exists)
         XCTAssertNotEqual(clock.label, reading)
 
         // One step back reaches the plan, so nothing was stacked on top.

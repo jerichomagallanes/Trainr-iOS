@@ -18,11 +18,10 @@ struct RoutineDetailDayChangeTests {
 
     // The last day of a week that ends tonight, so one midnight turns the
     // screen into a record.
-    private func openDay(confirmingFinishEarly: Bool = false) throws -> OpenDay {
+    private func openDay() throws -> OpenDay {
         let fixture = try RoutineDetailFixture(weekStartingDaysAgo: 6)
         let date = MovingDate()
         let model = fixture.loaded(day: dayNumber, wallClock: WallClock { date.now })
-        if confirmingFinishEarly { model.askToFinishEarly() }
 
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
         window.rootViewController = UIHostingController(
@@ -46,19 +45,6 @@ struct RoutineDetailDayChangeTests {
     @Test("A day left open across midnight becomes a record")
     func aDayLeftOpenAcrossMidnightBecomesARecord() async throws {
         let day = try openDay()
-        #expect(!day.model.state.isReadOnly)
-
-        try await midnightPasses(day)
-
-        #expect(day.model.state.isReadOnly)
-    }
-
-    // The confirmation replaces the screen, so a trigger hung on the routine
-    // alone would stop watching the clock exactly where it matters most.
-    @Test("The finish early confirmation notices midnight too")
-    func theFinishEarlyConfirmationNoticesMidnightToo() async throws {
-        let day = try openDay(confirmingFinishEarly: true)
-        #expect(day.model.state.isConfirmingFinishEarly)
         #expect(!day.model.state.isReadOnly)
 
         try await midnightPasses(day)

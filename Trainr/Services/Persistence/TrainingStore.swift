@@ -7,6 +7,7 @@ class TrainingStore {
 
     enum StoreError: Error {
         case noSuchUser(UUID)
+        case noSuchPlan(UUID)
         case noSuchDay(UUID)
         case noSuchAdjustment(UUID)
         case duplicateProposal(String)
@@ -14,7 +15,7 @@ class TrainingStore {
 
     // Held, not just its context: a context does not keep its container alive.
     let container: ModelContainer
-    private var context: ModelContext { container.mainContext }
+    var context: ModelContext { container.mainContext }
 
     init(container: ModelContainer) {
         self.container = container
@@ -23,7 +24,7 @@ class TrainingStore {
     static func container(
         inMemory: Bool = false, url: URL? = nil, breadcrumbs: any Breadcrumbs = NoBreadcrumbs()
     ) throws -> ModelContainer {
-        let schema = Schema(versionedSchema: TrainrSchemaV2.self)
+        let schema = Schema(versionedSchema: TrainrSchemaV3.self)
         let configuration = url.map { ModelConfiguration(schema: schema, url: $0) }
             ?? ModelConfiguration(schema: schema, isStoredInMemoryOnly: inMemory)
         let container = StoredWeekAnchor.normalised(try ModelContainer(
@@ -190,6 +191,7 @@ class TrainingStore {
         record.exerciseCount = day.exerciseCount
         record.equipment = day.equipment
         record.completedAt = day.completedAt
+        record.startedAt = day.startedAt
         try context.save()
     }
 
@@ -302,29 +304,27 @@ class TrainingStore {
 
     // MARK: - Records
 
-    private func dayRecord(_ day: WorkoutDay) -> WorkoutDayRecord {
+    func dayRecord(_ day: WorkoutDay) -> WorkoutDayRecord {
         let record = WorkoutDayRecord(day)
         record.exercises = day.exercises.enumerated().map { position, exercise in
-            let stored = WorkoutExerciseRecord(exercise, position: position)
-            stored.sets = exercise.sets.map(ExerciseSetRecord.init)
-            return stored
+            exerciseRecord(exercise, position: position)
         }
         return record
     }
 
-    private func userRecord(id: UUID) throws -> UserRecord? {
+    func userRecord(id: UUID) throws -> UserRecord? {
         try context.fetch(FetchDescriptor<UserRecord>(
             predicate: #Predicate { $0.id == id }
         )).first
     }
 
-    private func planRecord(id: UUID) throws -> WeeklyPlanRecord? {
+    func planRecord(id: UUID) throws -> WeeklyPlanRecord? {
         try context.fetch(FetchDescriptor<WeeklyPlanRecord>(
             predicate: #Predicate { $0.id == id }
         )).first
     }
 
-    private func dayRecord(id: UUID) throws -> WorkoutDayRecord? {
+    func dayRecord(id: UUID) throws -> WorkoutDayRecord? {
         try context.fetch(FetchDescriptor<WorkoutDayRecord>(
             predicate: #Predicate { $0.id == id }
         )).first
@@ -571,7 +571,7 @@ extension TrainingStore {
     // A delete left pending is committed by the next unrelated save in the app.
     // rollback() always keeps the row on disk, but iOS 26 hands back neither the
     // deleted object (a relaunch to read it) nor an edit (a note stays detached).
-    private func saving(_ work: () throws -> Void) throws {
+    func saving(_ work: () throws -> Void) throws {
         do {
             try work()
             try context.save()
@@ -583,7 +583,7 @@ extension TrainingStore {
 
     // A note outlives the day it was written against, but it must not keep
     // pointing at one: the link is cleared before the day goes.
-    private func detachNotes(from days: [WorkoutDayRecord]) throws {
+    func detachNotes(from days: [WorkoutDayRecord]) throws {
         let wanted = Set(days.map { Optional($0.id) })
         guard !wanted.isEmpty else { return }
         let records = try context.fetch(FetchDescriptor<SessionNoteRecord>(

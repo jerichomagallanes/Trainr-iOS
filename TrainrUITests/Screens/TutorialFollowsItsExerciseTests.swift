@@ -1,8 +1,8 @@
 import XCTest
 
-// A tutorial belongs to the movement it was opened on: an adjustment can leave
-// another exercise in that place, and the form on screen must be the form of
-// the exercise named above it.
+// A movement's page belongs to the movement it was opened on: an adjustment can
+// leave another exercise in that place, and the page opened from a name must
+// be the page of that name.
 final class TutorialFollowsItsExerciseTests: XCTestCase {
 
     private var app: XCUIApplication!
@@ -19,12 +19,21 @@ final class TutorialFollowsItsExerciseTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["LOWER BODY POWER"].waitForExistence(timeout: 5))
     }
 
+    // The name of the first movement, read off its menu button, which is
+    // called after it.
     @MainActor
-    func testUndoingASubstitutionTakesItsTutorialWithIt() {
+    private func firstMovement() -> String {
+        let more = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "More for ")).firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        return String(more.label.dropFirst("More for ".count))
+    }
+
+    @MainActor
+    func testASubstituteOpensItsOwnPageAndUndoBringsTheOriginalBack() {
         openUnstartedDay()
-        let alternative = app.buttons["Need an alternative?"].firstMatch
-        app.scrollUntilHittable(alternative)
-        alternative.tap()
+        let original = firstMovement()
+        app.buttons["More for \(original)"].tap()
+        app.buttons["Need an alternative?"].tap()
         XCTAssertTrue(app.staticTexts["Which exercise and what's available?"].waitForExistence(timeout: 5))
 
         let chip = app.buttons["None"]
@@ -40,21 +49,21 @@ final class TutorialFollowsItsExerciseTests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["LOWER BODY POWER"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Adjusted for today"].waitForExistence(timeout: 5))
-        let howTo = app.buttons["How to perform"].firstMatch
-        if howTo.exists {
-            app.scrollUntilHittable(howTo)
-            howTo.tap()
-        }
-        let show = app.buttons["Show video tutorial"].firstMatch
-        app.scrollUntilHittable(show)
-        show.tap()
-        XCTAssertTrue(app.buttons["Hide video tutorial"].waitForExistence(timeout: 5))
+        let substitute = firstMovement()
+        XCTAssertNotEqual(substitute, original)
+
+        // The name is the way to the movement's own page, and the page closes
+        // back onto the workout.
+        app.buttons[substitute].firstMatch.tap()
+        XCTAssertTrue(app.buttons["How to"].waitForExistence(timeout: 5))
+        app.buttons["Close"].tap()
+        XCTAssertTrue(app.staticTexts["LOWER BODY POWER"].waitForExistence(timeout: 5))
 
         let undo = app.buttons["Undo adjustment"]
         app.scrollUntilHittable(undo)
         undo.tap()
 
         XCTAssertFalse(app.staticTexts["Adjusted for today"].waitForExistence(timeout: 3))
-        XCTAssertFalse(app.buttons["Hide video tutorial"].exists)
+        XCTAssertEqual(firstMovement(), original)
     }
 }

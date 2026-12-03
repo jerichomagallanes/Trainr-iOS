@@ -12,6 +12,10 @@ extension Color {
     // Light keeps the #FAFAFA the review panel composited to; alpha over an
     // assumed white page turns a dark panel darker than its own card.
     static let surfacePanel = themed(0xFAFAFA, 0x2C363D)
+    // A filled control that is not the primary one: the rest chip, Add set, a
+    // rest's step buttons, a tick not yet given. Raised is white in light, the
+    // page's own colour, so it needs a tint of its own there.
+    static let surfaceControl = themed(0xE9EEF0, 0x323D44)
 
     static let surfaceSelected = themed(0x243036, 0xE4EAEC)
     static let onSurfaceSelected = themed(0xFFFFFF, 0x101519)

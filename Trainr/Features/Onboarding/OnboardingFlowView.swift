@@ -13,6 +13,7 @@ struct OnboardingFlowView: View {
     // the gate lives.
     var onConfirm: (Bool, Bool) -> Void = { _, _ in }
     var onGenerated: () -> Void = {}
+    var onBuildOwn: () -> Void = {}
     var onBack: () -> Void = {}
 
     var body: some View {
@@ -116,6 +117,7 @@ struct OnboardingFlowView: View {
             isRegenerating: fromPlan,
             isProfileUpdate: profileOnly,
             onConfirm: { onConfirm(fromPlan, profileOnly) },
+            onBuildOwn: fromPlan || profileOnly ? nil : onBuildOwn,
             onBack: onBack,
             onEdit: onEdit
         )

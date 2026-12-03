@@ -30,16 +30,12 @@ struct RoutineDetailRecordTests {
     }
 
     // A plan with no stored start date runs from the day it was created, which
-    // is how the progress screen has always dated it.
-    @Test("A day from a plan with no start date is dated from the day it was made")
-    func aDayFromAPlanWithNoStartDateIsDatedFromTheDayThePlanWasMade() throws {
+    // is how the progress screen has always dated it, so its week is not over.
+    @Test("A day from a plan with no start date runs from the day it was made")
+    func aDayFromAPlanWithNoStartDateRunsFromTheDayThePlanWasMade() throws {
         let fixture = try RoutineDetailFixture(weekStartingDaysAgo: nil, createdDaysAgo: 1)
         let model = fixture.loaded(day: fixture.lastDayNumber)
 
-        #expect(model.state.date
-            == WorkoutWeek.date(
-                of: fixture.lastDayNumber, startingFrom: WorkoutWeek.startOfDay(fixture.createdAt)
-            ))
         #expect(!model.state.isReadOnly)
     }
 
@@ -89,15 +85,15 @@ struct RoutineDetailRecordTests {
         edited.actualReps = 9
         edited.isCompleted = true
 
-        model.toggleExercise(at: exercise.position)
+        model.tickEverySet(at: exercise.position)
         model.update(edited, at: exercise.position)
         model.addSet(at: exercise.position)
         model.deleteSet(numbered: set.setNumber, at: exercise.position)
         model.completeRoutine()
-        model.askToFinishEarly()
         model.finishEarly()
         model.clearProgress()
-        model.startTimer(for: exercise)
+        model.setRest(30, at: exercise.position)
+        model.shortenRest()
         model.openAdjustSheet()
         model.openExercisePicker()
         let undone = model.undoAdjustment()

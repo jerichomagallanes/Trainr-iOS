@@ -24,82 +24,90 @@ final class RoutineDetailScreenTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["FULL BODY STRENGTH"].waitForExistence(timeout: 5))
     }
 
+    // Anything on screen whose spoken label starts this way: the figures in the
+    // strip are read as one element each, label and value together.
     @MainActor
-    func testShowsTheTitleDateTotalAndEquipment() {
-        openUnstartedDay()
-
-        XCTAssertTrue(app.text(containing: "2026").exists)
-        XCTAssertTrue(app.text(containing: " mins").exists)
-        XCTAssertTrue(app.text(containing: "Equipment:").exists)
+    private func spoken(_ prefix: String) -> XCUIElement {
+        app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
     }
 
     @MainActor
-    func testListsEveryExerciseAndOffersEachATimer() {
-        openUnstartedDay()
-
-        XCTAssertEqual(app.ticks("Exercise complete", done: false).count, 4)
-        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "Start timer")).count, 4)
+    private func tickTheFirstSet() {
+        let tick = app.ticks("Set complete", done: false).firstMatch
+        XCTAssertTrue(tick.waitForExistence(timeout: 5))
+        app.scrollUntilHittable(tick)
+        tick.tap()
+        XCTAssertTrue(app.ticks("Set complete", done: true).firstMatch.waitForExistence(timeout: 3))
     }
 
     @MainActor
-    func testOnlyTheUnfinishedExercisesOfferATimer() {
-        openFinishedDay()
+    private func openFinish() {
+        let finish = app.buttons["Finish"]
+        XCTAssertTrue(finish.waitForExistence(timeout: 5))
+        finish.tap()
+        XCTAssertTrue(app.text(containing: "ticked").waitForExistence(timeout: 3))
+    }
 
+    // MARK: - What the screen is made of
+
+    // How long, how much and how many, under the day's name, before anything
+    // is done; and how long each movement rests, before its first set.
+    @MainActor
+    func testShowsTheStatsTheRestsAndAWayToFinish() {
+        openUnstartedDay()
+
+        XCTAssertTrue(spoken("Duration, ").exists)
+        XCTAssertTrue(spoken("Volume, 0 ").exists)
+        XCTAssertTrue(spoken("Sets, 0").exists)
+        XCTAssertTrue(app.buttons["Finish"].exists)
+        let rests = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Rest between sets: "))
+        XCTAssertEqual(rests.count, 4)
+    }
+
+    // Nothing is started by hand: the only countdown is the rest a tick starts.
+    @MainActor
+    func testListsEveryMovementAndOffersNoTimer() {
+        openUnstartedDay()
+
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "More for ")).count, 4)
         XCTAssertFalse(app.buttons["Start timer"].exists)
-        XCTAssertTrue(app.ticks("Exercise complete", done: true).firstMatch.exists)
+        XCTAssertFalse(app.ticks("Exercise complete", done: false).firstMatch.exists)
     }
 
+    // Holds are ticked like any other set, so a day of them offers no timer
+    // either, and ticking one starts its rest.
     @MainActor
-    func testTickingAnExerciseMarksItAndTakesItsTimerAway() {
-        openUnstartedDay()
-        let timers = app.buttons.matching(NSPredicate(format: "label == %@", "Start timer"))
-        let before = timers.count
+    func testATimedSetIsTickedAndStartsItsRest() {
+        app = .launched(.midWeek)
+        XCTAssertTrue(app.staticTexts["YOUR WEEKLY WORKOUT PLAN"].waitForExistence(timeout: 20))
+        app.button(containing: "Cardio & Core").tap()
+        XCTAssertTrue(app.staticTexts["CARDIO & CORE"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Start timer"].exists)
 
-        app.ticks("Exercise complete", done: false).firstMatch.tap()
+        tickTheFirstSet()
 
-        XCTAssertTrue(
-            app.ticks("Exercise complete", done: true).firstMatch.waitForExistence(timeout: 3))
-        XCTAssertEqual(timers.count, before - 1)
+        XCTAssertTrue(app.buttons["Skip the rest"].waitForExistence(timeout: 3))
+        XCTAssertTrue(spoken("Workout time: ").exists)
     }
 
+    // The first set of the fresh week's first day is 20 kg for 12, so ticking
+    // it lifts 240 kg; a ticked row's tick is also how it opens again.
     @MainActor
-    func testATimerCountsDownAndOffersPauseResetAndStop() {
-        openUnstartedDay()
-        app.buttons["Start timer"].firstMatch.tap()
+    func testTickingASetCountsItAndUntickingTakesItBack() {
+        app = .launched(.freshWeek)
+        XCTAssertTrue(app.staticTexts["YOUR WEEKLY WORKOUT PLAN"].waitForExistence(timeout: 20))
+        app.button(containing: "Full Body Strength").tap()
+        XCTAssertTrue(app.staticTexts["FULL BODY STRENGTH"].waitForExistence(timeout: 5))
 
-        XCTAssertTrue(app.staticTexts["Exercise in progress…"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.buttons["Pause"].exists)
-        XCTAssertTrue(app.buttons["Reset"].exists)
-        XCTAssertTrue(app.buttons["Stop"].exists)
+        tickTheFirstSet()
 
-        app.buttons["Pause"].tap()
-        XCTAssertTrue(app.staticTexts["Timer paused"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.buttons["Resume"].exists)
+        XCTAssertTrue(spoken("Sets, 1").waitForExistence(timeout: 3))
+        XCTAssertTrue(spoken("Volume, 240 kg").exists)
 
-        app.buttons["Stop"].tap()
-        XCTAssertTrue(app.buttons["Start timer"].firstMatch.waitForExistence(timeout: 3))
-        XCTAssertFalse(app.staticTexts["Timer paused"].exists)
-    }
-
-    @MainActor
-    func testATimerCanBeResetWithoutBeingAbandoned() {
-        openUnstartedDay()
-        XCTAssertFalse(app.buttons["Reset"].exists)
-        app.buttons["Start timer"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Exercise in progress…"].waitForExistence(timeout: 3))
-
-        let clock = app.staticTexts.matching(
-            NSPredicate(format: "label MATCHES %@", "^Time left: [0-9]+:[0-9]{2}$")
-        ).firstMatch
-        let top = clock.label
-        Thread.sleep(forTimeInterval: 2.2)
-        XCTAssertNotEqual(clock.label, top)
-
-        app.buttons["Reset"].tap()
-
-        XCTAssertTrue(app.staticTexts["Timer paused"].waitForExistence(timeout: 3))
-        XCTAssertTrue(clock.label.hasSuffix(":00"))
-        XCTAssertTrue(app.buttons["Resume"].exists)
+        app.ticks("Set complete", done: true).firstMatch.tap()
+        XCTAssertTrue(spoken("Sets, 0").waitForExistence(timeout: 3))
+        XCTAssertTrue(spoken("Volume, 0 kg").exists)
     }
 
     @MainActor
@@ -113,63 +121,42 @@ final class RoutineDetailScreenTests: XCTestCase {
         XCTAssertEqual(setTicks.count, before + 1)
     }
 
+    // MARK: - A movement's own page
+
+    // The muscles, the steps and the video are the page's: the workout keeps
+    // only the sets.
     @MainActor
-    func testTheVideoTutorialTogglesOpenAndClosed() {
+    func testTheNameOpensTheMovementsPageAndCloseComesBack() {
         openUnstartedDay()
-        // The tutorial lives inside How to perform now, so that opens first.
-        let howTo = app.buttons["How to perform"].firstMatch
-        app.scrollUntilHittable(howTo)
-        howTo.tap()
-        let show = app.buttons["Show video tutorial"].firstMatch
-        app.scrollUntilHittable(show)
-        show.tap()
+        XCTAssertFalse(app.text(containing: "Primary: ").exists)
 
-        XCTAssertTrue(app.buttons["Hide video tutorial"].waitForExistence(timeout: 3))
-        app.buttons["Hide video tutorial"].tap()
-        XCTAssertTrue(app.buttons["Show video tutorial"].firstMatch.waitForExistence(timeout: 3))
-    }
+        app.buttons["Jump Squats"].tap()
 
-    // A movement with a tutorial but no written steps offers the video alone:
-    // a How to perform toggle with nothing behind it opened onto an empty list.
-    @MainActor
-    func testAMovementWithOnlyAVideoOffersTheVideoAndNotTheSteps() {
-        app = .launched(.midWeek)
-        XCTAssertTrue(app.staticTexts["YOUR WEEKLY WORKOUT PLAN"].waitForExistence(timeout: 20))
-        app.button(containing: "Cardio & Core").tap()
-        XCTAssertTrue(app.staticTexts["CARDIO & CORE"].waitForExistence(timeout: 5))
-
-        // HIIT is the video-only movement; the three unfinished core movements have steps.
-        XCTAssertEqual(app.buttons.matching(identifier: "Show video tutorial").count, 1)
-        XCTAssertEqual(app.buttons.matching(identifier: "How to perform").count, 3)
+        XCTAssertTrue(app.buttons["How to"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["History"].exists)
+        XCTAssertTrue(app.text(containing: "Primary: ").exists)
+        app.buttons["Close"].tap()
+        XCTAssertTrue(app.staticTexts["LOWER BODY POWER"].waitForExistence(timeout: 5))
     }
 
     @MainActor
-    func testAPartialSlideLeavesTheRoutineAlone() {
+    func testTheMenuOffersHowToPerformAndAnAlternative() {
         openUnstartedDay()
-        let slider = app.buttons["SLIDE TO LOG THE WHOLE SESSION"]
-        app.scrollUntilHittable(slider)
 
-        slider.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.5))
-            .press(
-                forDuration: 0.1,
-                thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5))
-            )
+        app.buttons["More for Jump Squats"].tap()
 
-        XCTAssertTrue(slider.waitForExistence(timeout: 2))
-        XCTAssertFalse(app.text(containing: "COMPLETED").exists)
+        XCTAssertTrue(app.buttons["Need an alternative?"].waitForExistence(timeout: 3))
+        app.buttons["How to perform"].tap()
+        XCTAssertTrue(app.buttons["How to"].waitForExistence(timeout: 5))
     }
 
-    @MainActor
-    func testSlidingToTheEndFinishesTheDay() {
-        openUnstartedDay()
-        let slider = app.buttons["SLIDE TO LOG THE WHOLE SESSION"]
-        app.scrollUntilHittable(slider)
+    // MARK: - Finishing
 
-        slider.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.5))
-            .press(
-                forDuration: 0.1,
-                thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5))
-            )
+    @MainActor
+    func testFinishingAsPrescribedFinishesTheDay() {
+        openUnstartedDay()
+
+        app.finishAsPrescribed()
 
         XCTAssertTrue(app.staticTexts["DAY 3 COMPLETED"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["VIEW WEEKLY PROGRESS"].exists)
@@ -177,99 +164,61 @@ final class RoutineDetailScreenTests: XCTestCase {
     }
 
     @MainActor
-    func testAFinishedWorkoutOffersTheWayBackInstead() {
-        openFinishedDay()
-        let startOver = app.buttons["Start this workout over"]
-        app.scrollUntilHittable(startOver)
+    func testFinishWithSetsLeftAsksBothWays() {
+        openUnstartedDay()
+        tickTheFirstSet()
 
-        XCTAssertTrue(startOver.exists)
-        XCTAssertFalse(app.buttons["SLIDE TO LOG THE WHOLE SESSION"].exists)
+        openFinish()
+
+        XCTAssertTrue(app.buttons["Log them as prescribed"].exists)
+        XCTAssertTrue(app.buttons["Save only what I ticked"].exists)
     }
 
     @MainActor
-    func testStartingOverAsksFirstAndCancellingKeepsItFinished() {
+    func testAFinishedWorkoutOffersDiscardAndNoFinish() {
         openFinishedDay()
-        let startOver = app.buttons["Start this workout over"]
-        app.scrollUntilHittable(startOver)
-        startOver.tap()
+        let discard = app.buttons["Discard workout"]
+        app.scrollUntilHittable(discard)
 
-        XCTAssertTrue(app.staticTexts["Start this workout over?"].waitForExistence(timeout: 3))
+        XCTAssertTrue(discard.exists)
+        XCTAssertFalse(app.buttons["Finish"].exists)
+    }
+
+    @MainActor
+    func testDiscardingAsksFirstAndCancellingKeepsItFinished() {
+        openFinishedDay()
+        let discard = app.buttons["Discard workout"]
+        app.scrollUntilHittable(discard)
+        discard.tap()
+
+        XCTAssertTrue(app.staticTexts["Discard this workout?"].waitForExistence(timeout: 3))
         app.buttons["Cancel"].tap()
-        XCTAssertTrue(app.buttons["Start this workout over"].exists)
+        XCTAssertTrue(app.buttons["Discard workout"].exists)
     }
 
     @MainActor
-    func testStartingOverClearsTheDayAndBringsTheSlideBack() {
+    func testDiscardingClearsTheDayAndBringsFinishBack() {
         openFinishedDay()
-        let startOver = app.buttons["Start this workout over"]
-        app.scrollUntilHittable(startOver)
-        startOver.tap()
-        app.buttons["Start over"].tap()
+        let discard = app.buttons["Discard workout"]
+        app.scrollUntilHittable(discard)
+        discard.tap()
+        app.buttons["Discard"].tap()
 
-        XCTAssertTrue(app.buttons["SLIDE TO LOG THE WHOLE SESSION"].waitForExistence(timeout: 3))
-        XCTAssertFalse(app.ticks("Exercise complete", done: true).firstMatch.exists)
-    }
-
-    // The muscles are the catalog's answer to "what does this train", and the
-    // steps its answer to "how do I do it": both were in the data and shown
-    // nowhere.
-    @MainActor
-    func testTheCardNamesTheMusclesAndCanTeachTheMovement() {
-        openUnstartedDay()
-        XCTAssertTrue(app.text(containing: "Primary: ").exists)
-        XCTAssertTrue(app.text(containing: "Secondary: ").exists)
-
-        let howTo = app.buttons["How to perform"].firstMatch
-        app.scrollUntilHittable(howTo)
-        howTo.tap()
-
-        XCTAssertTrue(app.buttons["Hide how to perform"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["1"].firstMatch.exists)
-    }
-
-    @MainActor
-    func testFinishEarlyIsOfferedOnlyWhileThereIsSomethingLeftToDo() {
-        openUnstartedDay()
-        let finishEarly = app.buttons["Save what I've done"]
-        app.scrollUntilHittable(finishEarly)
-        XCTAssertTrue(finishEarly.exists)
-
-        openFinishedDay()
-        app.scrollUntilHittable(app.buttons["Start this workout over"])
-        XCTAssertFalse(app.buttons["Save what I've done"].exists)
-    }
-
-    @MainActor
-    func testFinishingEarlyAsksFirstAndKeepTrainingReturns() {
-        openUnstartedDay()
-        let finishEarly = app.buttons["Save what I've done"]
-        app.scrollUntilHittable(finishEarly)
-        finishEarly.tap()
-
-        XCTAssertTrue(app.staticTexts["Save what you've done?"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["0 of 4 exercises completed"].exists)
-        XCTAssertTrue(app.staticTexts["Unchecked sets stay unperformed. Your logged work is kept."].exists)
-
-        app.buttons["Keep training"].tap()
-
-        XCTAssertTrue(app.staticTexts["LOWER BODY POWER"].waitForExistence(timeout: 3))
-        XCTAssertFalse(app.staticTexts["Save what you've done?"].exists)
+        XCTAssertTrue(app.buttons["Finish"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.ticks("Set complete", done: true).firstMatch.exists)
+        XCTAssertFalse(app.buttons["Discard workout"].exists)
     }
 
     // The whole partial finish, because what it is for is what the plan and the
-    // reopened day say afterwards.
+    // reopened day say afterwards. Nothing was ticked, so the card says the day
+    // was skipped rather than crediting it. The screen's own banner still says
+    // finished early, because it names the count alongside and is describing
+    // how the session ended.
     @MainActor
-    // Nothing was ticked, so the card says the day was skipped rather than
-    // crediting it. The screen's own banner still says finished early, because
-    // it names the count alongside and is describing how the session ended.
-    func testSavingEarlyWithNothingLoggedReadsSkipped() {
+    func testSavingWithNothingTickedReadsSkipped() {
         openUnstartedDay()
-        let finishEarly = app.buttons["Save what I've done"]
-        app.scrollUntilHittable(finishEarly)
-        finishEarly.tap()
-        XCTAssertTrue(app.staticTexts["Save what you've done?"].waitForExistence(timeout: 3))
-
-        app.buttons["SAVE WORKOUT"].tap()
+        openFinish()
+        app.buttons["Save only what I ticked"].tap()
 
         XCTAssertTrue(app.staticTexts["Workout saved"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.text(containing: "0 of 4 exercises").exists)
@@ -284,26 +233,18 @@ final class RoutineDetailScreenTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["LOWER BODY POWER"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.text(containing: "Finished early").exists)
         XCTAssertTrue(app.button(containing: "Adjust today").exists)
-        let slider = app.buttons["SLIDE TO LOG THE WHOLE SESSION"]
-        app.scrollUntilHittable(slider)
-        XCTAssertTrue(slider.exists)
-        XCTAssertFalse(app.buttons["Save what I've done"].exists)
-        XCTAssertFalse(app.buttons["Start this workout over"].exists)
+        XCTAssertTrue(app.buttons["Finish"].exists)
+        XCTAssertFalse(app.buttons["Discard workout"].exists)
     }
 
     // Finishing early closes nothing for good: the day still offers its
-    // changes, and starting it over takes the early finish off the plan.
+    // changes, and discarding it takes the early finish off the plan.
     @MainActor
-    func testADayFinishedEarlyCanBeStartedOverAndIsOpenAgain() {
+    func testADayFinishedEarlyCanBeDiscardedAndIsOpenAgain() {
         openUnstartedDay()
-        app.ticks("Exercise complete", done: false).firstMatch.tap()
-        XCTAssertTrue(
-            app.ticks("Exercise complete", done: true).firstMatch.waitForExistence(timeout: 3))
-        let finishEarly = app.buttons["Save what I've done"]
-        app.scrollUntilHittable(finishEarly)
-        finishEarly.tap()
-        XCTAssertTrue(app.staticTexts["Save what you've done?"].waitForExistence(timeout: 3))
-        app.buttons["SAVE WORKOUT"].tap()
+        tickTheFirstSet()
+        openFinish()
+        app.buttons["Save only what I ticked"].tap()
         XCTAssertTrue(app.staticTexts["Workout saved"].waitForExistence(timeout: 5))
         app.buttons["DONE"].tap()
         XCTAssertTrue(app.staticTexts["YOUR WEEKLY WORKOUT PLAN"].waitForExistence(timeout: 10))
@@ -314,19 +255,14 @@ final class RoutineDetailScreenTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["LOWER BODY POWER"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.text(containing: "Finished early").exists)
         XCTAssertTrue(app.button(containing: "Adjust today").exists)
-        XCTAssertTrue(app.buttons["Need an alternative?"].firstMatch.exists)
-        let startOver = app.buttons["Start this workout over"]
-        app.scrollUntilHittable(startOver)
-        XCTAssertTrue(startOver.exists)
-        XCTAssertTrue(app.buttons["SLIDE TO LOG THE WHOLE SESSION"].exists)
-        XCTAssertFalse(app.buttons["Save what I've done"].exists)
+        XCTAssertTrue(app.buttons["Finish"].exists)
+        let discard = app.buttons["Discard workout"]
+        app.scrollUntilHittable(discard)
+        discard.tap()
+        app.buttons["Discard"].tap()
 
-        startOver.tap()
-        app.buttons["Start over"].tap()
-
-        XCTAssertTrue(app.buttons["Save what I've done"].waitForExistence(timeout: 3))
-        XCTAssertFalse(app.text(containing: "Finished early").exists)
-        XCTAssertFalse(app.ticks("Exercise complete", done: true).firstMatch.exists)
+        XCTAssertFalse(app.text(containing: "Finished early").waitForExistence(timeout: 3))
+        XCTAssertFalse(app.ticks("Set complete", done: true).firstMatch.exists)
 
         app.buttons["Back"].tap()
 
@@ -397,11 +333,10 @@ final class RoutineDetailScreenTests: XCTestCase {
 
     // The chooser is skipped, so the screen has to say which exercise is being swapped.
     @MainActor
-    func testAnAlternativeAskedFromAnExerciseRowNamesIt() {
+    func testAnAlternativeAskedFromAnExerciseMenuNamesIt() {
         openUnstartedDay()
-        let alternative = app.buttons["Need an alternative?"].firstMatch
-        app.scrollUntilHittable(alternative)
-        alternative.tap()
+        app.buttons["More for Jump Squats"].tap()
+        app.buttons["Need an alternative?"].tap()
 
         XCTAssertTrue(app.staticTexts["Which exercise and what's available?"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Jump Squats"].exists)
@@ -449,19 +384,6 @@ final class RoutineDetailScreenTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Adjusted for today"].waitForExistence(timeout: 3))
     }
 
-    // Cardio & Core opens on two whole-session movements with a tutorial and
-    // no steps, then three with both.
-    @MainActor
-    func testAMovementWithNoStepsOffersItsVideoWithoutAnEmptyHowTo() {
-        app = .launched(.freshWeek)
-        XCTAssertTrue(app.staticTexts["YOUR WEEKLY WORKOUT PLAN"].waitForExistence(timeout: 20))
-        app.button(containing: "Cardio & Core").tap()
-        XCTAssertTrue(app.staticTexts["CARDIO & CORE"].waitForExistence(timeout: 5))
-
-        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "Show video tutorial")).count, 2)
-        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "How to perform")).count, 3)
-    }
-
     // Every day of this week is behind us, so the screen is the record of one.
     @MainActor
     private func openRecordedDay() {
@@ -476,18 +398,20 @@ final class RoutineDetailScreenTests: XCTestCase {
         openRecordedDay()
 
         for label in [
-            "Add set", "Delete set", "Start timer", "Save what I've done",
-            "Start this workout over", "Need an alternative?", "Undo adjustment"
+            "Add set", "Delete set", "Start timer", "Finish", "Discard workout", "Undo adjustment"
         ] {
             XCTAssertFalse(app.buttons[label].exists, label)
         }
         // A tick is a toggle, so it answers to switches rather than buttons.
-        for label in ["Exercise complete", "Set complete"] {
-            XCTAssertFalse(app.switches[label].exists, label)
-        }
+        XCTAssertFalse(app.switches["Set complete"].exists)
         XCTAssertFalse(app.button(containing: "Adjust today").exists)
-        XCTAssertFalse(app.staticTexts["SLIDE TO LOG THE WHOLE SESSION"].exists)
+        XCTAssertFalse(app.button(startingWith: "Rest between sets: ").exists)
         XCTAssertEqual(app.textFields.count, 0)
+
+        let more = app.button(startingWith: "More for ")
+        more.tap()
+        XCTAssertTrue(app.buttons["How to perform"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["Need an alternative?"].exists)
     }
 
     @MainActor
@@ -497,7 +421,9 @@ final class RoutineDetailScreenTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["5:00"].exists)
         XCTAssertTrue(app.images["Completed"].exists)
         XCTAssertTrue(app.images["Not completed"].exists)
-        XCTAssertTrue(app.buttons["How to perform"].firstMatch.exists)
-        XCTAssertTrue(app.buttons["Show video tutorial"].firstMatch.exists)
+
+        app.button(startingWith: "More for ").tap()
+        app.buttons["How to perform"].tap()
+        XCTAssertTrue(app.buttons["How to"].waitForExistence(timeout: 5))
     }
 }

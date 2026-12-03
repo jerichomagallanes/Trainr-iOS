@@ -17,24 +17,9 @@ final class CompletionScreenTests: XCTestCase {
         app.button(containing: title).tap()
         XCTAssertTrue(app.staticTexts[title.uppercased()].waitForExistence(timeout: 5))
 
-        let slider = app.buttons["SLIDE TO LOG THE WHOLE SESSION"]
-        XCTAssertTrue(slider.waitForExistence(timeout: 5))
+        app.finishAsPrescribed()
         let completed = app.staticTexts[completion]
-        var slides = 0
-        while !completed.exists && slides < 3 {
-            app.scrollUntilHittable(slider, attempts: 20)
-            XCTAssertTrue(slider.isHittable, "The slider never came into view")
-            slider.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.5))
-                .press(
-                    forDuration: 0.1,
-                    thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)),
-                    withVelocity: .slow,
-                    thenHoldForDuration: 0.3
-                )
-            _ = completed.waitForExistence(timeout: 10)
-            slides += 1
-        }
-        XCTAssertTrue(completed.exists, "The slide never finished the workout")
+        XCTAssertTrue(completed.waitForExistence(timeout: 10), "Finish never finished the workout")
     }
 
     @MainActor

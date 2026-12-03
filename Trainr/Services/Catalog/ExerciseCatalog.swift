@@ -22,6 +22,10 @@ nonisolated struct CatalogExercise: Equatable, Sendable {
     // One line for the card, and the how-to behind a tap.
     let summary: String
     let steps: [String]
+    // Described by the client rather than shipped with the app. Nothing is
+    // known about it beyond what they said, so nothing is guessed for it: no
+    // starting weight, no technique, no video.
+    var isOwn = false
 
     // Bodyweight needs nothing, so it is available to everyone.
     func isAvailable(with owned: Set<Equipment>) -> Bool {
@@ -30,11 +34,20 @@ nonisolated struct CatalogExercise: Equatable, Sendable {
 }
 
 nonisolated protocol ExerciseCatalog: Sendable {
+    // What ships with the app. A written week and a substitute are drawn from
+    // here and nowhere else.
     var all: [CatalogExercise] { get }
+    // What the client made themselves, offered only where they choose a
+    // movement by hand. The app never puts one in a workout on its own.
+    var own: [CatalogExercise] { get }
+    // Answers for both, and for a movement of theirs they have since deleted:
+    // a week that still holds it has to go on knowing what it is.
     subscript(key: String) -> CatalogExercise? { get }
 }
 
 extension ExerciseCatalog {
+    nonisolated var own: [CatalogExercise] { [] }
+
     nonisolated func available(with owned: Set<Equipment>) -> [CatalogExercise] {
         all.filter { $0.isAvailable(with: owned) }
     }

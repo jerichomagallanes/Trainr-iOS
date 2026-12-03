@@ -1,0 +1,28 @@
+name: Newest Xcode
+
+# App Store Connect raises the minimum iOS SDK once a year, and GitHub ships
+# each new Xcode major on a runner label of its own, so the builds only move to
+# a new SDK when the workflows are pointed at the new label. This checks every
+# week and fails once a released Xcode newer than the one the macOS jobs use is
+# on offer; a failed scheduled run sends its notification email, and that email
+# is the reminder. It runs on Linux and only reads a public repository.
+on:
+  schedule:
+    - cron: '0 0 * * 1'  # Mondays, 09:00 JST, against main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Compare with the newest Xcode image
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check for a newer released Xcode
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/check-xcode-image.sh

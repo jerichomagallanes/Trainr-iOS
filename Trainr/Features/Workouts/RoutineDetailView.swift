@@ -1,11 +1,16 @@
 import SwiftUI
 
+// The workout being logged. Laid out the way a lifter reads it between sets:
+// the day's name and Finish at the top, how long and how much under it, then
+// nothing but the movements and their sets. Ticking a set starts its rest at
+// the bottom; nothing else is started by hand.
 struct RoutineDetailView: View {
 
     // Owned here: a destination's body is rebuilt more than once, and a model
     // built alongside it would throw away the routine it had just read.
     @State private var model: RoutineDetailModel
-    @ScaledMetric(relativeTo: .subheadline) private var labelSize = TextRole.labelMedium.size
+    @Environment(\.scenePhase) private var scenePhase
+    private let dependencies: AppDependencies
     private let onBack: () -> Void
     private let onDayCompleted: (Int, Int) -> Void
     private let onWeekCompleted: (Int, Int) -> Void
@@ -36,6 +41,7 @@ struct RoutineDetailView: View {
                 dependencies: dependencies, dayNumber: dayNumber, weekNumber: weekNumber
             )
         )
+        self.dependencies = dependencies
         _returningFromAdjustment = returningFromAdjustment
         _howToRequest = howToRequest
         self.onBack = onBack
@@ -50,7 +56,8 @@ struct RoutineDetailView: View {
     // finishing it: nil means nothing loaded has been seen yet, and the first
     // loaded state only primes.
     @State private var wasComplete: Bool?
-    @State private var showStartOver = false
+    @State private var askToFinish = false
+    @State private var askToDiscard = false
     // Pushed once the sheet has finished dismissing, the earliest point a push
     // survives.
     @State private var pendingReason: DirectReason?
@@ -58,56 +65,63 @@ struct RoutineDetailView: View {
     private var state: RoutineDetailState { model.state }
     private var routine: RoutineUi { state.routine }
     private var finishedEarly: Bool { state.outcome?.finishKind == .partial }
+    private var isWritable: Bool { state.isLoaded && !state.isReadOnly }
 
     var body: some View {
-        Group {
-            if state.isConfirmingFinishEarly {
-                FinishEarlyConfirmation(
-                    performed: routine.performedExerciseCount,
-                    planned: routine.plannedExerciseCount,
-                    saveFailed: state.saveFailed,
-                    onKeepTraining: model.keepTraining,
-                    onConfirm: state.saveFailed ? model.retryFinishEarly : model.finishEarly
-                )
-            } else {
-                routineScreen
+        routineScreen
+            .onChange(of: model.pendingSavedEvent) { _, event in
+                guard let event else { return }
+                model.consumeSavedEvent()
+                onSessionSaved(event)
             }
-        }
-        .onChange(of: model.pendingSavedEvent) { _, event in
-            guard let event else { return }
-            model.consumeSavedEvent()
-            onSessionSaved(event)
-        }
-        // Leaving the adjust flow brings back a different day, so the stored
-        // one is read again rather than trusted.
-        .onChange(of: returningFromAdjustment) { _, returned in
-            guard let returned else { return }
-            returningFromAdjustment = nil
-            model.load()
-            switch returned {
-            case .reload: break
-            case .finishEarly: model.askToFinishEarly()
-            case .guide: model.openExercisePicker()
+            // Leaving the adjust flow brings back a different day, so the stored
+            // one is read again rather than trusted.
+            .onChange(of: returningFromAdjustment) { _, returned in
+                guard let returned else { return }
+                returningFromAdjustment = nil
+                model.load()
+                switch returned {
+                case .reload: break
+                case .finishEarly: finish()
+                case .guide: model.openExercisePicker()
+                }
             }
-        }
-        .onChange(of: howToRequest) { _, requested in
-            guard let requested else { return }
-            howToRequest = nil
-            model.showHowTo(key: requested)
-        }
-        // All three on the outer view: hung on the routine alone, swapping in
-        // the confirmation would read as leaving and kill a running timer, and
-        // the confirmation is part of a day that can outlive its own week while
-        // it is up.
-        .onDayChange { model.load() }
-        .onAppear { model.screenCameBack(announcing: TimerAlert.fire) }
-        .onDisappear { model.screenWentAway() }
+            .onChange(of: howToRequest) { _, requested in
+                guard let requested else { return }
+                howToRequest = nil
+                model.showHowTo(key: requested)
+            }
+            // A day left open across midnight can belong to a week that has
+            // ended by the time it is looked at again.
+            .onDayChange { model.load() }
+            .onAppear { model.screenCameBack(restOver: TimerAlert.restOver) }
+            .onDisappear { model.screenWentAway() }
+            // The phone locking and another app opening are leaving too, though
+            // the screen itself goes nowhere.
+            .onChange(of: scenePhase) { _, phase in
+                switch phase {
+                case .background: model.appWentAway()
+                case .active: model.appCameBack(restOver: TimerAlert.restOver)
+                default: break
+                }
+            }
     }
 
     private var routineScreen: some View {
         VStack(spacing: 0) {
-            TopBar(onBack: onBack)
+            TopBar(onBack: onBack, title: state.isLoaded ? routine.title.uppercased() : nil) {
+                if isWritable && !routine.isComplete {
+                    finishButton
+                }
+            }
             if state.isLoaded {
+                WorkoutStatsStrip(
+                    session: state.session,
+                    volumeKg: routine.volumeKg,
+                    ticked: routine.tickedSetCount,
+                    planned: routine.plannedSetCount,
+                    units: state.unitSystem
+                )
                 content
             } else {
                 Spacer()
@@ -151,11 +165,66 @@ struct RoutineDetailView: View {
                 onDismiss: model.dismissAdjustSheet
             )
         }
-        .alert(L10n.startWorkoutOverTitle, isPresented: $showStartOver) {
-            Button(L10n.startOver, role: .destructive) { model.clearProgress() }
+        .sheet(item: detail) { opened in
+            ExerciseDetailScreen(
+                exerciseKey: opened.key,
+                onBack: model.dismissDetail,
+                isReading: true
+            )
+            .environment(dependencies)
+        }
+        .confirmationDialog(
+            L10n.finishUntickedTitle(routine.untickedSetCount),
+            isPresented: $askToFinish,
+            titleVisibility: .visible
+        ) {
+            Button(L10n.finishLogAsPrescribed) { model.completeRoutine() }
+            // A day already saved as finished early has nothing more to save
+            // that way; what is left is finishing it in full. With nothing
+            // ticked it saves the day as skipped, which is what stopping
+            // because something hurts asks for.
+            if !finishedEarly {
+                Button(L10n.finishSaveTicked) { model.finishEarly() }
+            }
+            Button(L10n.keepTraining, role: .cancel) {}
+        } message: {
+            Text(L10n.finishUntickedMessage)
+        }
+        .alert(L10n.finishEarlyFailed, isPresented: saveFailed) {
+            // After the alert has gone, so a second failure can raise it again.
+            Button(L10n.tryAgain) { Task { model.finishEarly() } }
+            Button(L10n.cancel, role: .cancel) {}
+        }
+        .alert(L10n.discardWorkoutTitle, isPresented: $askToDiscard) {
+            Button(L10n.discard, role: .destructive) { model.clearProgress() }
             Button(L10n.cancel, role: .cancel) {}
         } message: {
-            Text(L10n.startWorkoutOverMessage)
+            Text(L10n.discardWorkoutMessage)
+        }
+    }
+
+    private var finishButton: some View {
+        Button(action: finish) {
+            Text(L10n.finish)
+                .font(.labelLarge)
+                .foregroundStyle(Color.onBrand)
+                .padding(.horizontal, Spacing.card)
+                .frame(minHeight: 36)
+                .background(Color.brandLarge, in: Capsule())
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .padding(.trailing, Spacing.tight)
+    }
+
+    // With every set ticked there is nothing to ask: finishing is logging the
+    // day. Otherwise the sets left are either done as prescribed or not done.
+    private func finish() {
+        guard isWritable else { return }
+        if routine.untickedSetCount == 0 {
+            model.completeRoutine()
+        } else {
+            askToFinish = true
         }
     }
 
@@ -163,6 +232,20 @@ struct RoutineDetailView: View {
         Binding(
             get: { state.isShowingAdjustSheet },
             set: { if !$0 { model.dismissAdjustSheet() } }
+        )
+    }
+
+    private var detail: Binding<OpenedExercise?> {
+        Binding(
+            get: { state.detailKey.map(OpenedExercise.init) },
+            set: { if $0 == nil { model.dismissDetail() } }
+        )
+    }
+
+    private var saveFailed: Binding<Bool> {
+        Binding(
+            get: { state.saveFailed },
+            set: { if !$0 { model.dismissSaveFailure() } }
         )
     }
 
@@ -176,23 +259,29 @@ struct RoutineDetailView: View {
         ScrollViewReader { scroll in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    date
-                    titleRow
-                    StepProgressBar(currentStep: routine.completionPercentage, totalSteps: 100)
-                        .padding(.top, Spacing.screen)
-                    equipment
                     finishedEarlyBanner
                     adjustedBanner
                     undoNote
                     adjustRow
+                    estimateNote
                     exercises
-                    footer
+                    discardButton
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(Spacing.screen)
                 .dismissesKeyboardOnTap()
             }
             .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let rest = state.rest {
+                    RestBar(
+                        rest: rest,
+                        onTakeTime: model.shortenRest,
+                        onAddTime: model.extendRest,
+                        onSkip: model.skipRest
+                    )
+                }
+            }
             .onChange(of: state.scrollToPosition) { _, position in
                 guard let position else { return }
                 withAnimation { scroll.scrollTo(position, anchor: .top) }
@@ -229,7 +318,7 @@ struct RoutineDetailView: View {
             .padding(.horizontal, Spacing.card)
             .padding(.vertical, 12)
             .background(Color.surfaceSunken, in: .rect(cornerRadius: CornerRadius.small))
-            .padding(.top, Spacing.section)
+            .padding(.bottom, Spacing.section)
         }
     }
 
@@ -239,7 +328,7 @@ struct RoutineDetailView: View {
             Text(L10n.undoKeptLogged(kept))
                 .font(.body14)
                 .foregroundStyle(Color.onSurfaceMuted)
-                .padding(.top, Spacing.tight)
+                .padding(.bottom, Spacing.section)
         }
     }
 
@@ -251,52 +340,20 @@ struct RoutineDetailView: View {
                 description: L10n.adjustTodayHint,
                 action: model.openAdjustSheet
             )
-            .padding(.top, Spacing.section)
+            .padding(.bottom, Spacing.section)
         }
     }
 
-    private var date: some View {
-        Label {
-            Text(WorkoutDateFormatter.fullDate(state.date))
-                .font(.body16)
-                .foregroundStyle(Color.onSurface)
-        } icon: {
-            Image(systemName: "calendar")
-                .foregroundStyle(Color.onSurface)
-        }
-        .font(.body14)
-    }
-
-    private var titleRow: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
-            Text(routine.title.uppercased())
-                .font(.screenTitle)
-                .foregroundStyle(Color.onSurface)
+    // Said once for the day rather than under every movement it is true of.
+    @ViewBuilder
+    private var estimateNote: some View {
+        if !state.isReadOnly && routine.exercises.contains(where: \.isEstimated) {
+            Text(L10n.estimatedWeightNote)
+                .font(.body12)
+                .foregroundStyle(Color.onSurfaceMuted)
                 .frame(maxWidth: .infinity, alignment: .leading)
-
-            Label {
-                Text(L10n.minutes(state.totalMinutes ?? routine.totalMinutes))
-                    .font(.labelLarge)
-                    .foregroundStyle(Color.onSurface)
-            } icon: {
-                Image(systemName: "clock")
-                    .foregroundStyle(Color.onSurface)
-            }
-            .font(.body14)
-            .labelStyle(.titleAndIcon)
+                .padding(.bottom, Spacing.section)
         }
-        .padding(.top, Spacing.card)
-    }
-
-    private var equipment: some View {
-        Text(equipmentLine)
-            .font(.body16)
-            .foregroundStyle(Color.onSurface)
-            .padding(.top, Spacing.section)
-    }
-
-    private var equipmentLine: AttributedString {
-        EquipmentLine.text(state.equipment, labelFont: TextRole.labelMedium.font(at: labelSize))
     }
 
     @ViewBuilder
@@ -313,170 +370,55 @@ struct RoutineDetailView: View {
             .padding(.horizontal, Spacing.card)
             .padding(.vertical, 12)
             .background(Color.surfaceSunken, in: .rect(cornerRadius: CornerRadius.small))
-            .padding(.top, Spacing.section)
+            .padding(.bottom, Spacing.section)
         }
     }
 
     private var exercises: some View {
-        VStack(spacing: Spacing.section) {
+        VStack(alignment: .leading, spacing: Spacing.large) {
             ForEach(routine.exercises) { exercise in
-                ExerciseCard(
+                ExerciseBlock(
                     exercise: exercise,
                     units: state.unitSystem,
-                    onToggleCompleted: { model.toggleExercise(at: exercise.position) },
+                    isReadOnly: state.isReadOnly,
+                    offersAlternative: state.hasRemainingWork && exercise.exerciseID != nil
+                        && exercise.sets.contains { !$0.isCompleted },
+                    onOpen: { model.showHowTo(at: exercise.position) },
+                    onAlternative: {
+                        if let id = exercise.exerciseID { onAdjust(.equipment, id) }
+                    },
+                    onRestChange: { model.setRest($0, at: exercise.position) },
                     onSetChanged: { model.update($0, at: exercise.position) },
                     onAddSet: { model.addSet(at: exercise.position) },
-                    onDeleteSet: { model.deleteSet(numbered: $0.setNumber, at: exercise.position) },
-                    isReadOnly: state.isReadOnly,
-                    extras: {
-                        if !exercise.isCompleted && !state.isReadOnly {
-                            ExerciseTimer(
-                                timer: state.timer?.position == exercise.position
-                                    ? state.timer : nil,
-                                onStart: { model.startTimer(for: exercise) },
-                                onPause: model.pauseTimer,
-                                onResume: model.resumeTimer,
-                                onReset: model.resetTimer,
-                                onStop: model.stopTimer
-                            )
-                        }
-                        // A record reads: how a movement is done is still worth
-                        // showing once the work was ticked off.
-                        if !exercise.isCompleted || state.isReadOnly {
-                            howTo(for: exercise)
-                            alternative(for: exercise)
-                        }
-                    }
+                    onDeleteSet: { model.deleteSet(numbered: $0.setNumber, at: exercise.position) }
                 )
                 .id(exercise.position)
             }
         }
-        .padding(.top, Spacing.section)
     }
 
+    // Nothing to discard until something was done.
     @ViewBuilder
-    private func howTo(for exercise: ExerciseUi) -> some View {
-        if !exercise.steps.isEmpty {
-            HowToSection(
-                steps: exercise.steps,
-                isExpanded: state.expandedHowTo?.isOn(exercise) == true,
-                onToggle: { model.toggleHowTo(at: exercise.position) },
-                video: { tutorial(for: exercise) }
-            )
-        } else {
-            tutorial(for: exercise)
-        }
-    }
-
-    @ViewBuilder
-    private func alternative(for exercise: ExerciseUi) -> some View {
-        if state.hasRemainingWork, let id = exercise.exerciseID,
-           exercise.sets.contains(where: { !$0.isCompleted }) {
-            QuietAction(title: L10n.needAnAlternative) { onAdjust(.equipment, id) }
-        }
-    }
-
-    @ViewBuilder
-    private func tutorial(for exercise: ExerciseUi) -> some View {
-        if let video = YouTubeVideo.from(exercise.videoURL) {
-            VideoTutorial(
-                video: video,
-                isExpanded: state.expandedVideo?.isOn(exercise) == true,
-                onToggle: { model.toggleVideo(at: exercise.position) }
-            )
-        }
-    }
-
-    // A day finished early is not closed: it can still be finished, and started
-    // over, but not finished early again while that outcome stands.
-    @ViewBuilder
-    private var footer: some View {
-        if state.isReadOnly {
-            EmptyView()
-        } else if !routine.isComplete {
-            // Said before the gesture, not after it: sliding fills every unticked
-            // set at its prescription, which the label alone cannot tell you.
-            Text(L10n.logWholeSessionHint)
-                .font(.body14)
-                .foregroundStyle(Color.onSurfaceMuted)
-                .padding(.top, Spacing.section + Spacing.tight)
-            SlideToConfirm(title: L10n.slideToCompleteRoutine) { model.completeRoutine() }
-                .padding(.top, Spacing.small)
-            if !finishedEarly {
-                QuietAction(title: L10n.finishEarly, action: model.askToFinishEarly)
-                    .padding(.top, Spacing.tight)
-            } else if routine.hasProgress {
-                startOver
+    private var discardButton: some View {
+        if isWritable && routine.hasProgress {
+            Button { askToDiscard = true } label: {
+                Text(L10n.discardWorkout)
+                    .font(.labelLarge)
+                    .foregroundStyle(Color.dangerInk)
+                    .frame(maxWidth: .infinity, minHeight: ComponentHeight.medium)
+                    .background(Color.surfaceControl, in: .rect(cornerRadius: CornerRadius.medium))
+                    .contentShape(.rect)
             }
-        } else if routine.hasProgress {
-            startOver
+            .buttonStyle(.plain)
+            .padding(.top, Spacing.large)
         }
-    }
-
-    private var startOver: some View {
-        Button(L10n.startWorkoutOver) { showStartOver = true }
-            .font(.sectionTitle)
-            .foregroundStyle(Color.onSurface)
-            .frame(maxWidth: .infinity)
-            .padding(.top, Spacing.section + Spacing.tight)
     }
 }
 
-private struct FinishEarlyConfirmation: View {
-    let performed: Int
-    let planned: Int
-    let saveFailed: Bool
-    var onKeepTraining: () -> Void
-    var onConfirm: () -> Void
-
-    var body: some View {
-        ScreenScaffold(onBack: onKeepTraining) {
-            VStack(spacing: Spacing.tight) {
-                PrimaryButton(
-                    title: saveFailed ? L10n.tryAgain : L10n.saveWorkout, action: onConfirm
-                )
-                QuietAction(title: L10n.keepTraining, action: onKeepTraining)
-            }
-        } content: {
-            ScreenContent {
-                Text(L10n.finishEarlyTitle)
-                    .font(.screenTitle)
-                    .foregroundStyle(Color.onSurface)
-
-                card
-
-                Text(L10n.finishEarlyHint)
-                    .font(.body14)
-                    .foregroundStyle(Color.onSurfaceMuted)
-                    .padding(.top, Spacing.medium)
-
-                if saveFailed {
-                    FieldError(message: L10n.finishEarlyFailed)
-                }
-            }
-        }
-    }
-
-    private var card: some View {
-        VStack(alignment: .leading, spacing: Spacing.small) {
-            Text(L10n.finishEarlyCardTitle)
-                .font(.sectionTitle)
-                .foregroundStyle(Color.onSurface)
-            Text(L10n.exercisesCompletedOfFormat(performed, planned))
-                .font(.body14)
-                .foregroundStyle(Color.onSurface)
-            Text(L10n.finishEarlyCardMessage)
-                .font(.body14)
-                .foregroundStyle(Color.onSurfaceMuted)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Spacing.card)
-        .overlay {
-            RoundedRectangle(cornerRadius: CornerRadius.medium)
-                .strokeBorder(Color.outlineControl, lineWidth: 1)
-        }
-        .padding(.top, Spacing.medium)
-    }
+// The exercise page open over the workout, named by the movement's key.
+private struct OpenedExercise: Identifiable {
+    let key: String
+    var id: String { key }
 }
 
 private struct CompletionKey: Equatable {

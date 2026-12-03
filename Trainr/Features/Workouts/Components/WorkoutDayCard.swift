@@ -15,9 +15,20 @@ struct WorkoutDayCard: View {
     // Nil while the stored day is unadjusted, when its own columns still say
     // what the session is.
     var derived: DerivedDay?
+    // What can be done to this workout as part of the plan. Nil on a card
+    // nothing can be done to, so the header never carries a control that
+    // opens onto nothing.
+    var menu: DayMenuActions?
     let onTap: () -> Void
 
-    private var headerIsDark: Bool { day.status != .notStarted }
+    // A set ticked is a workout begun. The stored status only moves once a
+    // whole exercise is finished, and a card reading "Not started" over a bar
+    // that says a workout is in progress would be two answers to one question.
+    private var status: WorkoutStatus {
+        day.status == .notStarted && day.hasPerformedWork ? .inProgress : day.status
+    }
+
+    private var headerIsDark: Bool { status != .notStarted }
 
     var body: some View {
         Button(action: onTap) {
@@ -36,6 +47,20 @@ struct WorkoutDayCard: View {
                 .strokeBorder(Color.outlineControl, lineWidth: 1)
         }
         .accessibilityElement(children: .combine)
+        // Over the card rather than inside its button: a control inside a
+        // button's label is part of that button, and tapping it would open
+        // the workout.
+        .overlay(alignment: .topTrailing) {
+            if let menu {
+                DayMenu(
+                    label: L10n.planDayOptions(day.title),
+                    tint: headerIsDark ? .onSurfaceEmphasis : .onSurface,
+                    actions: menu
+                )
+                .padding(.top, Spacing.extraSmall)
+                .padding(.trailing, Spacing.extraSmall)
+            }
+        }
     }
 
     private var header: some View {
@@ -50,13 +75,15 @@ struct WorkoutDayCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             WorkoutStatusChip(
-                status: day.status, isMissed: isMissed, isPartlyDone: isPartlyDone,
+                status: status, isMissed: isMissed, isPartlyDone: isPartlyDone,
                 finishedEarly: finishedEarly, isAdjusted: isAdjusted,
                 hasPerformedWork: day.hasPerformedWork
             )
             .layoutPriority(1)
         }
         .padding(Spacing.card)
+        // Room for the menu that sits over this corner.
+        .padding(.trailing, menu == nil ? 0 : DayMenu.reservedWidth)
         .background(headerIsDark ? Color.surfaceEmphasis : Color.surfaceCard)
         .overlay(alignment: .top) {
             if headerIsDark {
@@ -65,11 +92,20 @@ struct WorkoutDayCard: View {
         }
     }
 
+    // For a workout that is over and was timed, what it took is the number
+    // worth reading, so it stands where the length the plan gave the day did.
+    private var length: String {
+        guard let took = SessionClockUi.of(day)?.tookMinutes else {
+            return L10n.minutes(derived?.minutes ?? day.duration)
+        }
+        return L10n.sessionTookFormat(L10n.minutes(took))
+    }
+
     private var details: some View {
         HStack(spacing: Spacing.small) {
             VStack(alignment: .leading, spacing: Spacing.small) {
                 Label {
-                    Text(L10n.minutes(derived?.minutes ?? day.duration))
+                    Text(length)
                         .font(.body14)
                         .foregroundStyle(Color.onSurfaceStrong)
                 } icon: {

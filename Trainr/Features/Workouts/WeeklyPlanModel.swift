@@ -30,6 +30,21 @@ nonisolated struct WeeklyPlanDay: Identifiable, Equatable, Sendable {
     private var isUnfinishedAndPast: Bool { isPast && day.status != .completed }
 
     var isFrozen: Bool { isPast || day.status == .completed }
+
+    var sessionClock: SessionClockUi? { SessionClockUi.of(day) }
+
+    // Logged work is never touched, so a workout that holds any cannot be
+    // taken away; a finished or past one is a record and cannot be reshaped.
+    var canBeDeleted: Bool { !isFrozen && !day.hasPerformedWork }
+}
+
+// A day of the week with no workout on it yet and still to come: where one can
+// be added or copied to.
+nonisolated struct FreeDay: Identifiable, Equatable, Sendable {
+    var dayNumber: Int
+    var date: Date
+
+    var id: Int { dayNumber }
 }
 
 nonisolated struct WeeklyPlanState: Equatable, Sendable {
@@ -52,6 +67,12 @@ nonisolated struct WeeklyPlanState: Equatable, Sendable {
     // The way into the preferences screen is offered only once there is
     // something to find there.
     var hasMemory = false
+    // Empty for any week but the one being trained: an older week is a record.
+    var freeDays: [FreeDay] = []
+
+    // What "Build my own week" would take away: every workout nothing was
+    // logged in. Whatever was trained stays, whenever it was.
+    var untrainedDays: [WeeklyPlanDay] { days.filter { !$0.day.hasPerformedWork } }
 
     // A day already passed is never offered as "today's workout". Nil once
     // every session is done, so a finished week leads to the next one instead.
@@ -64,6 +85,16 @@ nonisolated struct WeeklyPlanState: Equatable, Sendable {
     }
 
     var nextWorkoutIsToday: Bool { nextWorkout?.isToday == true }
+
+    // The session under way, if there is one: begun and not finished, in a
+    // week that can still be trained. The newest, should two be open at once.
+    // Whether it has stood too long to count is the clock's to say, since
+    // that changes as the screen is looked at.
+    var liveSession: WeeklyPlanDay? {
+        guard !weekHasEnded else { return nil }
+        return days.filter { $0.day.startedAt != nil && $0.day.completedAt == nil }
+            .max { ($0.day.startedAt ?? .distantPast) < ($1.day.startedAt ?? .distantPast) }
+    }
 }
 
 @Observable
@@ -173,6 +204,40 @@ final class WeeklyPlanModel {
         readMemory()
     }
 
+    func deleteDay(_ dayID: UUID) {
+        guard state.isCurrentWeek,
+              state.days.first(where: { $0.day.id == dayID })?.canBeDeleted == true else { return }
+        let store = dependencies.store
+        let planID = state.plan.id
+        dependencies.attempt("deleteDays", { try store.deleteDays(ids: [dayID], planID: planID) })
+        refresh()
+    }
+
+    // The same workout on another day, with nothing of how the first one went.
+    func duplicateDay(_ dayID: UUID, to dayNumber: Int) {
+        guard let user,
+              let source = state.plan.workoutDays.first(where: { $0.id == dayID }),
+              state.freeDays.contains(where: { $0.dayNumber == dayNumber }) else { return }
+        var copy = source.unlogged()
+        copy.dayNumber = dayNumber
+        let described = copy.described(for: user, catalog: dependencies.catalog)
+        let store = dependencies.store
+        let planID = state.plan.id
+        dependencies.attempt("saveEditedDay", { try store.saveEditedDay(described, planID: planID) })
+        refresh()
+    }
+
+    // Leaves the week holding only what was trained, for the client to fill.
+    func buildMyOwnWeek() {
+        guard state.isCurrentWeek else { return }
+        let untrained = state.untrainedDays.map(\.day.id)
+        guard !untrained.isEmpty else { return }
+        let store = dependencies.store
+        let planID = state.plan.id
+        dependencies.attempt("deleteDays", { try store.deleteDays(ids: untrained, planID: planID) })
+        refresh()
+    }
+
     // A completed day stays put, and nothing may be dragged across it.
     static func reorderedDays(_ days: [WorkoutDay], from: Int, to: Int) -> [WorkoutDay] {
         guard from != to, days.indices.contains(from), days.indices.contains(to) else { return days }
@@ -204,6 +269,7 @@ final class WeeklyPlanModel {
         let start = plan.weekStartDate(calendar: calendar)
         let readyForTheNext = plan.isReadyForTheNextWeek(now: now, calendar: calendar)
         let today = WorkoutWeek.startOfDay(now, calendar: calendar)
+        let taken = Set(plan.workoutDays.map(\.dayNumber))
 
         return WeeklyPlanState(
             plan: plan,
@@ -227,7 +293,11 @@ final class WeeklyPlanModel {
             hasPlan: !isSample,
             isCurrentWeek: isCurrentWeek,
             canStartNextWeek: !isSample && readyForTheNext,
-            canAddWeek: canAddWeek ?? (!isSample && readyForTheNext)
+            canAddWeek: canAddWeek ?? (!isSample && readyForTheNext),
+            freeDays: !isCurrentWeek || isSample ? [] : (1...Constants.Workout.daysPerWeek)
+                .filter { !taken.contains($0) }
+                .map { FreeDay(dayNumber: $0, date: WorkoutWeek.date(of: $0, startingFrom: start)) }
+                .filter { $0.date >= today }
         )
     }
 }
